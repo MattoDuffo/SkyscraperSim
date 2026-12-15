@@ -36,7 +36,35 @@ const TYPES = {
             demand: [.3, 1.6], products: [['Mocktails', 10], ['Live music', 16], ['VIP tables', 26]],
             desc: 'Comes alive after dark. Loud for anyone living next door.' },
   staffroom: { name: 'Staff room', kind: 'fac', cost: 1.4, body: '#9aa3b5', trim: '#646d82', unlock: 0,
-            desc: 'Base for up to 3 building staff: janitors, technicians and security.' }
+            desc: 'Base for up to 3 building staff: janitors, technicians and security.' },
+  training: { name: 'Training centre', kind: 'fac', cost: 2, body: '#e6c86e', trim: '#b0922f', unlock: 2,
+            desc: 'Two seats where anyone can learn a skill, lose a bad habit or level up.' }
+};
+
+const TRAITS = {
+  'Speedy':     { good: true,  d: 'Works 25% faster' },
+  'Charming':   { good: true,  d: 'Customers pay 10% more on their floor' },
+  'Night owl':  { good: true,  d: '40% more work at night' },
+  'Early bird': { good: true,  d: '30% more work by day' },
+  'Tidy':       { good: true,  d: 'Their floor gets dirty half as fast' },
+  'Loyal':      { good: true,  d: 'Never quits or moves out' },
+  'Ambitious':  { good: true,  d: 'Learns 50% faster' },
+  'Lazy':       { good: false, d: 'Works 25% slower' },
+  'Clumsy':     { good: false, d: 'Their floor wears out 50% faster' },
+  'Grumpy':     { good: false, d: 'Always 10 mood lower' }
+};
+
+// Department heads: an always-on perk and an ability with a cooldown.
+const HEADS = {
+  res: { n: 'Residential head', stars: 2, cost: 3000, color: '#ef8a6f',
+         perk: 'Collects rent and lobby tips for you. Residents +2 mood per level.',
+         act: 'Block party', actD: 'Everyone in the tower gets +25 mood.', cd: 300, dur: 0 },
+  com: { n: 'Commercial head', stars: 2, cost: 4000, color: '#3f7fd6',
+         perk: 'Collects sales for you and reorders standard stock when shelves run low.',
+         act: 'Flash sale', actD: 'Every business sells three times as fast for 45 s.', cd: 360, dur: 45 },
+  fac: { n: 'Facilities head', stars: 3, cost: 6000, color: '#2fa3a0',
+         perk: 'Floors get dirty and wear out 8% slower per level. Calls repairs on broken floors.',
+         act: 'All hands', actD: 'Cleans and repairs every floor and elevator at once.', cd: 420, dur: 0 }
 };
 
 const ROLES = {
@@ -50,7 +78,7 @@ const STAR_REQ = {
   2: [['pop', 10], ['mood', 50]],
   3: [['pop', 30], ['mood', 58], ['bstaff', 1], ['types', 4]],
   4: [['pop', 60], ['mood', 64], ['wait', 12], ['types', 5]],
-  5: [['pop', 100], ['mood', 70], ['wait', 10], ['types', 6]]
+  5: [['pop', 100], ['mood', 70], ['wait', 10], ['types', 6], ['prestige', 30], ['contracts', 4]]
 };
 
 const HOURS = { day: 'Day', night: 'Night', '24': '24 h' };

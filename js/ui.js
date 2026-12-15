@@ -2,8 +2,8 @@
 let view = null, sheetBusy = false;
 const sheet = $('sheet'), sb = $('sb');
 
-function openView(v) { view = v; sel = v.k === 'floor' ? v.id : null; render(); sheet.classList.add('open'); sheet.scrollTop = 0 }
-function closeSheet() { view = null; sel = null; sheet.classList.remove('open') }
+function openView(v) { view = v; sel = v.k === 'floor' ? v.id : null; render(); sheet.classList.add('open'); document.body.classList.add('sheet-open'); sheet.scrollTop = 0 }
+function closeSheet() { view = null; sel = null; sheet.classList.remove('open'); document.body.classList.remove('sheet-open') }
 function render() { if (!view) return; reindex(); sb.innerHTML = VIEWS[view.k](view); refreshCosts() }
 function refreshCosts() { sb.querySelectorAll('[data-cost]').forEach(b => b.disabled = S.coins < +b.dataset.cost) }
 sheet.addEventListener('pointerdown', () => sheetBusy = true);
@@ -30,7 +30,7 @@ function personRow(r, extra, right) {
   const mood = r.home != null || r.job != null ? ` <small class="mood" style="color:${moodColor(r.mood)}">mood ${Math.round(r.mood)}</small>` : '';
   return `<div class="row">${av(r)}<div class="t"><b>${esc(r.name)} <small>Lv ${r.lvl}</small>${mood}</b><span>${chip(r.skill)} ${heart(r.passion)}${r.traits?.length ? ' ' + traitTags(r) : ''}</span>${extra ? `<span>${extra}</span>` : ''}</div>${right || ''}</div>`;
 }
-let traitTags = () => '';   // filled in by a later phase
+const traitTags = r => r.traits.map(t => `<span class="tag trait${TRAITS[t].good ? '' : ' neg'}" title="${TRAITS[t].d}">${t}</span>`).join('') + (r.train ? ' <span class="tag">In training</span>' : '');
 
 function upgradeRow(f, what) {
   if (f.level >= MAXLV) return `<div class="row"><div class="t"><b>Fully upgraded</b><span>Level ${MAXLV}</span></div></div>`;
@@ -108,6 +108,37 @@ const VIEWS = {
     return h;
   },
 
+  bosses() {
+    let h = `<h2>Department heads</h2><p>Each head runs part of the tower for you and has a special ability. Prestige: <b>${Math.floor(S.prestige)}</b></p>`;
+    for (const [k, H] of Object.entries(HEADS)) {
+      const hd = head(k), locked = S.stars < H.stars, c = headCost(k);
+      h += `<div class="boss" style="--b:${H.color}"><div class="bh">${hd ? av(hd) : '<span class="av empty"></span>'}<div><b>${H.n}</b><span>${hd ? esc(hd.name) + ' · level ' + hd.lvl : locked ? 'Needs a ' + H.stars + '-star tower' : 'Vacant'}</span></div></div>
+        <p><b>Always:</b> ${H.perk}</p><p><b>${H.act}:</b> ${H.actD} Recharges in ${Math.round(headCd(k) / 60 * 10) / 10} min.</p>
+        <div class="two">${hd ? btn('ability', k, abilityLeft(k) > 0 ? `Ready in ${Math.ceil(abilityLeft(k))} s` : `Use ${H.act}`, null, 'alt') : ''}${locked || hd?.lvl >= 5 ? '' : btn('hireHead', k, `${hd ? 'Promote' : 'Hire'} · ${fmt(c)}`, c)}</div></div>`;
+    }
+    return h;
+  },
+  deals() {
+    let h = `<h2>Contracts</h2><p>Take on up to 2 at a time. Finish them before the deadline for coins and prestige; missing one costs 2 prestige. Prestige: <b>${Math.floor(S.prestige)}</b> · completed: <b>${S.stats.contracts}</b></p>`;
+    h += `<h3>Active ${S.deals.length}/2</h3>` + (S.deals.map(d => { const x = dealDef(d), v = dealVal(d), pr = x.low ? (v <= d.n ? 1 : d.n / Math.max(v, .1)) : v / d.n;
+      return `<div class="row"><div class="t"><b>${x.t(d.n)}</b><span>Now: ${x.low ? v.toFixed(1) : fmt(v)} ${bar(pr, '#3f7fd6')} · due end of day ${d.due}</span><span>Reward: ${fmt(d.coins)} coins · ${d.prestige} prestige</span></div></div>` }).join('') || '<p class="note">None yet.</p>');
+    h += `<h3>On offer</h3>` + (S.offers.map((o, i) => `<div class="row"><div class="t"><b>${dealDef(o).t(o.n)}</b><span>${o.days} days · ${fmt(o.coins)} coins · ${o.prestige} prestige</span></div>${S.deals.length < 2 ? btn('deal', i, 'Accept') : '<button disabled>Full</button>'}</div>`).join('') || '<p class="note">New offers arrive each morning.</p>');
+    return h;
+  },
+  enrol(v) {
+    const f = floorById(v.id);
+    const list = S.res.filter(r => !r.train && courses(r).length).sort((a, b) => (b.traits.some(t => !TRAITS[t].good)) - (a.traits.some(t => !TRAITS[t].good)) || b.lvl - a.lvl);
+    let h = `<h2>Enrol at ${fname(f)}</h2><p>Pick who to train. Staff in training are away from their job until they finish.</p>`;
+    h += list.map(r => personRow(r, r.job != null ? 'Works at ' + fname(floorById(r.job)) : 'Looking for work', btn('courseV', `${r.id},${f.id}`, 'Choose'))).join('') || '<p class="note">Nobody to train right now.</p>';
+    return h + btn('floorV', f.id, '← Back', null, 'ghost wide');
+  },
+  course(v) {
+    const r = S.res.find(p => p.id === v.id), f = floorById(v.f); if (!r) return '';
+    let h = `<h2>Course for ${esc(r.name)}</h2><p>${chip(r.skill)} ${traitTags(r)}</p>`;
+    h += courses(r).map(([c, n]) => { const kind = c.split(':')[0], t = c.split(':')[1], cost = courseCost(r, kind);
+      return `<div class="row"><div class="t"><b>${n}</b><span>${t ? TRAITS[t].d + ' · ' : ''}${COURSE_TIME[kind]} s</span></div>${btn('enrol', `${r.id},${f.id},${c}`, fmt(cost), cost)}</div>` }).join('');
+    return h + btn('enrolV', f.id, '← Back', null, 'ghost wide');
+  },
   rating() {
     let h = `<h2>Tower rating</h2><p>${stars(S.stars)} Stars unlock new kinds of floor and attract residents faster.</p>`;
     for (let s = 2; s <= 5; s++) {
@@ -122,7 +153,7 @@ const VIEWS = {
     const L = S.led, row = (n, k, sign) => `<tr><td>${n}</td><td>${sign}${fmt(L.d[k])}</td><td>${L.y ? sign + fmt(L.y[k]) : '–'}</td></tr>`;
     const net = l => l.rent + l.sales + l.tips - l.wages - l.stock;
     let h = `<h2>Tower office</h2><p>Day ${S.day}. Your books, your people and the building itself.</p>`;
-    h += `<div class="stats"><div>Floors<b>${S.floors.length}</b></div><div>Residents<b>${population()}</b></div><div>Staff<b>${S.res.filter(r => r.job != null).length}</b></div></div>`;
+    h += `<div class="stats"><div>Floors<b>${S.floors.length}</b></div><div>Residents<b>${population()}</b></div><div>Prestige<b>${Math.floor(S.prestige)}</b></div></div>`;
     h += `<h3>Ledger</h3><table class="led"><tr><th></th><th>Today</th><th>Yesterday</th></tr>${row('Rent', 'rent', '+')}${row('Sales', 'sales', '+')}${row('Lobby tips', 'tips', '+')}${row('Wages', 'wages', '−')}${row('Stock', 'stock', '−')}
       <tr class="net"><td>Profit</td><td>${fmt(net(L.d))}</td><td>${L.y ? fmt(net(L.y)) : '–'}</td></tr></table>`;
     h += `<h3>Rating</h3><div class="row"><div class="t"><b>${stars(S.stars)}</b><span>${S.stars < 5 ? 'See what the next star needs.' : 'Top rated tower.'}</span></div>${btn('rating', 0, 'Details', null, 'ghost')}</div>`;
@@ -140,6 +171,7 @@ function conditionPanel(f) {
     <p class="note">Dirt drives customers away and upsets residents. Fully worn floors break. Building staff from a staff room do this for free.</p>`;
 }
 function facPanel(f) {
+  if (f.type === 'training') return trainPanel(f);
   const st = staffOf(f);
   let h = `<div class="status ${f.unpaid ? 'off' : 'on'}">${f.unpaid ? 'Unpaid wages' : 'On duty'} · wages ${per(st.reduce((a, r) => a + wage(r), 0))}</div><h3>Building staff ${st.length}/3</h3>`;
   for (let k = 0; k < 3; k++) {
@@ -196,6 +228,12 @@ const ACT = {
   floorV(id) { openView({ k: 'floor', id: +id }) },
   role(id, r) { openView({ k: 'hire', id: +id, role: r }) },
   rating() { openView({ k: 'rating' }) },
+  hireHead(k) { if (hireHead(k)) blip(700) },
+  ability(k) { if (useAbility(k)) blip(880) },
+  deal(i) { if (acceptDeal(+i)) blip(700) },
+  enrolV(id) { openView({ k: 'enrol', id: +id }) },
+  courseV(rid, fid) { openView({ k: 'course', id: +rid, f: +fid }) },
+  enrol(rid, fid, c) { const r = S.res.find(p => p.id === +rid), f = floorById(+fid); if (enrol(r, f, c)) { blip(700); openView({ k: 'floor', id: f.id }) } },
   clean(id) { if (cleanNow(floorById(+id))) blip(600) },
   repair(id) { if (repairNow(floorById(+id))) blip(500) },
   elevCar() { const c = carCost(); if (S.coins < c || S.elev.cars >= 4) return; S.coins -= c; S.elev.cars++; blip(520) },
@@ -212,6 +250,28 @@ sb.addEventListener('click', e => {
 $('bBuild').onclick = () => openView({ k: 'build' });
 $('bPeople').onclick = () => openView({ k: 'people', tab: 'free' });
 $('bTower').onclick = () => openView({ k: 'tower' });
+$('bBoss').onclick = () => openView({ k: 'bosses' });
+$('bDeals').onclick = () => openView({ k: 'deals' });
+function trainPanel(f) {
+  const tr = trainees(f);
+  let h = `<h3>Seats ${tr.length}/${SEATS}</h3>`;
+  for (let k = 0; k < SEATS; k++) {
+    const r = tr[k];
+    if (r) { const t = r.train, name = t.kind === 'level' ? 'Level up' : (t.kind === 'learn' ? 'Learning ' : 'Dropping ') + t.trait;
+      h += personRow(r, `${name} ${bar(1 - (t.until - S.clock) / t.len, '#e0a21a')} ${Math.ceil(t.until - S.clock)} s`) }
+    else h += `<div class="row empty"><div class="t"><b>Free seat</b><span>Teach a good trait, drop a bad one or level up</span></div>${btn('enrolV', f.id, 'Enrol')}</div>`;
+  }
+  return h;
+}
+const abilBox = $('abil');
+showEvent = () => {
+  $('evtT').textContent = evt.t; $('evtD').textContent = evt.d;
+  $('evtO').innerHTML = evt.opts.map(([n, c], i) => `<button data-i="${i}"${c ? ` data-cost="${c}"` : ''} class="${i ? 'ghost' : ''}">${esc(n)}${c ? ' · ' + fmt(c) : ''}</button>`).join('');
+  $('evt').classList.add('on'); blip(500);
+};
+hideEvent = () => $('evt').classList.remove('on');
+$('evtO').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b && !b.disabled) { chooseEvent(+b.dataset.i); hud(); save() } });
+abilBox.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && useAbility(b.dataset.k)) { blip(880); hud() } });
 $('clock').onclick = () => openView({ k: 'rating' });
 
 // ---- heads-up display and messages ----
@@ -222,10 +282,18 @@ function hud() {
   const hh = Math.floor(S.t * 24), mm = Math.floor((S.t * 24 % 1) * 60);
   $('clock').innerHTML = `${stars(S.stars)}<span>Day ${S.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span>`;
   const free = S.res.filter(r => r.job == null && r.home != null).length;
-  $('bPeopleC').textContent = free ? `${free} need work` : `${S.res.length} people`;
+  $('bPeopleC').textContent = free ? `${free} idle` : `${S.res.length} people`;
   hudExtras();
 }
-let hudExtras = () => {};
+function hudExtras() {
+  const hs = Object.keys(HEADS).filter(head);
+  const html = hs.map(k => { const left = abilityLeft(k), p = left / headCd(k);
+    return `<button data-k="${k}" style="--b:${HEADS[k].color};--p:${p * 360}deg" ${left > 0 ? 'disabled' : ''} aria-label="${HEADS[k].act}"><span>${HEADS[k].act.split(' ')[0]}</span><small>${left > 0 ? Math.ceil(left) + 's' : 'Go'}</small></button>` }).join('');
+  if (abilBox.innerHTML !== html) abilBox.innerHTML = html;
+  $('bDealsC').textContent = S.deals.length ? `${S.deals.length} active` : S.offers.length ? `${S.offers.length} offers` : 'Contracts';
+  $('bBossC').textContent = hs.length ? `${hs.length}/3 hired` : 'Heads';
+  document.querySelectorAll('#evtO [data-cost]').forEach(b => b.disabled = S.coins < +b.dataset.cost);
+}
 const queue = []; let toastOn = false;
 function toast(m, quiet) {
   if (quiet && (toastOn || queue.length)) return;

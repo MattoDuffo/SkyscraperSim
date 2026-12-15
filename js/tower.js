@@ -31,7 +31,7 @@ const moodRent = r => .6 + .8 * r.mood / 100;
 function updateMoods(dt) {
   const cache = {};
   for (const r of S.res) {
-    let target = 55 + jobFactor(r)[1];
+    let target = 55 + jobFactor(r)[1] + (has(r, 'Grumpy') ? -10 : 0) + 2 * (head('res')?.lvl || 0);
     if (r.home != null) {
       const f = floorById(r.home);
       cache[f.id] ??= moodFactors(f).reduce((a, x) => a + x[1], 0);
@@ -105,9 +105,10 @@ const cleanCost = f => Math.ceil(f.dirt * 60 * (1 + .15 * f.level));
 const repairCost = f => Math.ceil(f.wear * 150 * (1 + .2 * f.level));
 function upkeepTick(f, dt) {
   const k = TYPES[f.type].kind; let d = 0, w = 0;
-  if (k === 'biz' && !closedReason(f)) { d = .0025 * (.5 + demand(f)); w = .0006 }
+  if (k === 'biz' && !closedReason(f)) { d = .0025 * (.5 + demand(f)) * (floorHas(f, 'Tidy') ? .5 : 1); w = .0006 * (floorHas(f, 'Clumsy') ? 1.5 : 1) }
   else if (k === 'home') { d = .0007 * homeOf(f).length; w = .0003 }
   else if (k === 'lobby') { d = .0003 * (1 + population() / 10); w = .0002 }
+  const slow = 1 - .08 * (head('fac')?.lvl || 0); d *= slow; w *= slow;
   f.dirt = Math.min(1, f.dirt + d * dt); f.wear = Math.min(1, f.wear + w * dt);
   if (f.wear >= 1 && !f.broken) { f.broken = true; notify(`${TYPES[f.type].name} on floor ${floorIndex(f) + 1} broke down. Send a technician or call repairs.`) }
 }
@@ -121,8 +122,9 @@ const guardsOnDuty = () => bstaff().filter(r => r.role === 'guard').length;
 function bstaffTick(dt) {
   const taken = new Set();
   for (const r of bstaff()) {
-    const pw = (1 + .1 * (r.lvl - 1)) * (r.traits?.includes('Speedy') ? 1.25 : 1) * (r.traits?.includes('Lazy') ? .75 : 1);
-    r.xp += dt; levelUp(r);
+    if (r.train) { r.at = null; continue }
+    const pw = (1 + .1 * (r.lvl - 1)) * traitPower(r);
+    r.xp += dt * (has(r, 'Ambitious') ? 1.5 : 1); levelUp(r);
     if (r.role === 'janitor') {
       const t = S.floors.filter(f => f.dirt > .08 && !taken.has(f.id)).sort((a, b) => b.dirt - a.dirt)[0];
       r.at = t?.id ?? null; if (t) { taken.add(t.id); t.dirt = Math.max(0, t.dirt - .05 * pw * dt) }
@@ -146,7 +148,9 @@ const METRIC = {
   mood:   { n: 'Average mood',          v: () => avgMood(),         f: v => Math.round(v) },
   bstaff: { n: 'Building staff',        v: () => bstaff().length,   f: v => v },
   types:  { n: 'Kinds of business',     v: () => bizTypes(),        f: v => v },
-  wait:   { n: 'Elevator wait (s), max', v: () => S.avgWait, f: v => v.toFixed(1), low: true }
+  wait:   { n: 'Elevator wait (s), max', v: () => S.avgWait, f: v => v.toFixed(1), low: true },
+  prestige:  { n: 'Prestige',            v: () => S.prestige,        f: v => Math.floor(v) },
+  contracts: { n: 'Contracts completed', v: () => S.stats.contracts, f: v => v }
 };
 const metReq = ([k, n]) => METRIC[k].low ? METRIC[k].v() <= n : METRIC[k].v() >= n;
 function checkStars() {

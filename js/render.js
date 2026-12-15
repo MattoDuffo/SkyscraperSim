@@ -84,6 +84,9 @@ function interior(f, x, wy, iw, wh, lit) {
   if (t === 'hotel') { cx.fillStyle = '#7d58a6'; cx.font = '700 13px Fredoka'; cx.fillText('HOTEL', x + 16, wy + 15); for (let k = 0; k < 4; k++) { cx.fillStyle = '#fff'; cx.fillRect(x + 20 + k * iw / 4, wy + wh - 12, iw / 4 - 18, 8); cx.fillStyle = '#c3a0e8'; cx.fillRect(x + 20 + k * iw / 4, wy + wh - 16, 8, 5) } }
   if (t === 'staffroom') { for (let k = 0; k < 6; k++) { cx.fillStyle = k % 2 ? '#7d879c' : '#8f99ae'; cx.fillRect(x + 18 + k * 14, wy + 6, 12, wh - 8); cx.fillStyle = '#ddd'; cx.fillRect(x + 27 + k * 14, wy + 14, 2, 4) }
     cx.fillStyle = '#6a4a30'; cx.fillRect(x + iw / 2 + 20, wy + wh - 14, 50, 4) }
+  if (t === 'training') { cx.fillStyle = '#fff'; cx.fillRect(x + 20, wy + 4, 70, 22); cx.fillStyle = '#3f7fd6'; cx.fillRect(x + 26, wy + 10, 40, 2); cx.fillRect(x + 26, wy + 16, 28, 2);
+    for (let k = 0; k < 2; k++) { cx.fillStyle = '#8a6a40'; cx.fillRect(x + 110 + k * 70, wy + wh - 14, 40, 4) }
+    trainees(f).forEach((r, k) => person(x + 125 + k * 70, wy + wh, r.look, 0, true)) }
   if (t === 'lounge') { for (let k = 0; k < 8; k++) { cx.fillStyle = ['#ff6b9a', '#ffd34d', '#6be3ff'][k % 3]; cx.globalAlpha = .5 + .5 * Math.sin(now / 300 + k); cx.beginPath(); cx.arc(x + 18 + k * iw / 8, wy + 6, 3, 0, 7); cx.fill() } cx.globalAlpha = 1;
     cx.fillStyle = '#1d2140'; cx.fillRect(x + 20, wy + wh - 16, iw - 24, 6) }
 }

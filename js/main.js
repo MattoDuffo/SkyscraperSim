@@ -6,6 +6,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 const { migrated } = loadState();
 reindex();
 if (!S.board.length) refreshBoard();
+if (!S.offers.length) makeOffers();
 $('mute').textContent = S.mute ? '🔇' : '🔊';
 
 // Catch up on the time the app was closed (up to 8 hours), quietly.

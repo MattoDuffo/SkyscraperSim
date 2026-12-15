@@ -14,12 +14,12 @@ button:active:not(:disabled){transform:translateY(2px)}
 #rate{font-size:13px;color:var(--muted);font-weight:400}
 #meta{display:flex;gap:8px;align-items:center}
 #mute{pointer-events:auto;width:44px;padding:0;background:var(--card);border-radius:50%;box-shadow:0 4px 0 rgba(0,0,0,.18);font-size:18px}
-#dock{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;max-width:560px;margin:0 auto;z-index:2}
+#dock{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:560px;margin:0 auto;z-index:6}
 #dock button{padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;color:#fff}
 #dock b{font-size:16px}#dock small{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .big{background:var(--accent);box-shadow:0 5px 0 #c25f00}
 .sec{background:var(--accent2);box-shadow:0 5px 0 #151842}
-.sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);transition:transform .25s ease;width:min(560px,100%);background:var(--card);border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.25);max-height:76vh;overflow:auto;z-index:5;overscroll-behavior:contain}
+.sheet{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translate(-50%,calc(100% + 140px));transition:transform .25s ease;width:min(560px,100%);background:var(--card);border-radius:22px;padding:16px 16px 20px;box-shadow:0 -6px 30px rgba(0,0,0,.25);max-height:calc(100% - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;z-index:5;overscroll-behavior:contain}
 .sheet.open{transform:translate(-50%,0)}
 .sheet h2{margin:0 52px 4px 0;font-size:24px;line-height:1.1}
 .sheet h2 small{font-size:14px;color:var(--muted);font-weight:400}
@@ -76,3 +76,23 @@ table.led{width:100%;border-collapse:collapse;background:#fff;border-radius:14px
 .factors span.good b{color:var(--good)}.factors span.bad b{color:var(--bad)}
 .mood{font-weight:600}
 button.mini{min-height:36px;padding:0 10px;font-size:13px}
+#abil{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 80px);display:flex;flex-direction:column;gap:10px;z-index:2}
+#abil button{width:58px;height:58px;border-radius:50%;padding:0;color:#fff;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;
+  background:conic-gradient(rgba(0,0,0,.45) var(--p),var(--b) 0);box-shadow:0 4px 0 rgba(0,0,0,.25),0 0 0 3px #fff inset}
+#abil button span{font-size:12px}#abil button small{font-size:11px;opacity:.9}
+#abil button:not(:disabled){animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 4px 0 rgba(0,0,0,.25),0 0 0 3px #fff inset,0 0 18px 4px var(--b)}}
+#abil button:disabled{opacity:1}
+#evt{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,12,40,.5);z-index:8;padding:20px}
+#evt.on{display:grid}
+#evt .card{background:var(--card);border-radius:22px;padding:20px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+#evt h2{margin:0 0 6px;font-size:24px;line-height:1.1}#evt p{color:var(--muted);margin:0 0 14px}
+#evtO{display:grid;gap:8px}#evtO button{background:var(--accent);color:#fff;box-shadow:0 4px 0 #c25f00;font-weight:600}
+#evtO button.ghost{background:#eee8da;color:var(--ink);box-shadow:0 3px 0 #d6ceb9}
+.boss{background:#fff;border-radius:16px;padding:12px;margin-bottom:10px;border-left:6px solid var(--b)}
+.boss .bh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.boss .bh b{display:block;font-size:17px}.boss .bh span{font-size:13px;color:var(--muted)}
+.boss p{font-size:14px;margin:0 0 6px;color:var(--ink)}
+.av.empty{background:#eee8da}.av.empty::before,.av.empty::after{display:none}
+@media(prefers-reduced-motion:reduce){#abil button{animation:none}}
+body.sheet-open #toast{top:calc(env(safe-area-inset-top) + 6px)}
+body.sheet-open #abil{display:none}

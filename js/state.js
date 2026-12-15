@@ -16,8 +16,8 @@ let S;
 
 function freshState() {
   const s = { v: 2, coins: 120, t: .3, day: 1, last: Date.now(), mute: false, nextId: 1,
-    floors: [], res: [], board: [], elev: { speed: 0, cars: 1 }, stars: 1, avgWait: 0,
-    led: { d: blankLedger(), y: null }, stats: { built: 1, hired: 0 } };
+    floors: [], res: [], board: [], elev: { speed: 0, cars: 1 }, stars: 1, avgWait: 0, prestige: 0, heads: {}, deals: [], offers: [], boost: {},
+    led: { d: blankLedger(), y: null }, stats: { built: 1, hired: 0, contracts: 0, trained: 0 } };
   S = s;
   s.floors.push(newFloor('lobby'));
   return s;
@@ -37,8 +37,10 @@ function newFloor(type) {
 function newPerson(home) {
   const skill = pick(Object.keys(SKILLS));
   const passions = Object.keys(TYPES).filter(k => TYPES[k].skill === skill);
+  const traits = [];
+  for (let k = 0; k < 2; k++) if (Math.random() < .35) { const t = pick(Object.keys(TRAITS)); if (!traits.includes(t)) traits.push(t) }
   return { id: S.nextId++, name: pick(FIRST) + ' ' + pick(LAST) + '.', skill, passion: pick(passions),
-    home, job: null, role: null, lvl: 1, xp: 0, mood: 70, low: 0, traits: [], look: [pick(SKIN), pick(HAIR), pick(SHIRT)] };
+    home, job: null, role: null, lvl: 1, xp: 0, mood: 70, low: 0, traits, look: [pick(SKIN), pick(HAIR), pick(SHIRT)] };
 }
 
 function save() { S.last = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)) } catch (e) {} }
@@ -54,7 +56,8 @@ function loadState() {
 // Fill in fields added by later versions so older v2 saves keep working.
 function upgradeSave(s) {
   s.res = s.res || []; s.board = s.board || []; s.elev = s.elev || { speed: 0, cars: 1 };
-  s.elev.cars ??= 1; s.stars ??= 1; s.avgWait ??= 0;
+  s.elev.cars ??= 1; s.stars ??= 1; s.avgWait ??= 0; s.prestige ??= 0; s.heads ??= {}; s.deals ??= []; s.offers ??= []; s.boost ??= {};
+  s.stats.contracts ??= 0; s.stats.trained ??= 0;
   for (const r of s.res) { r.mood ??= 70; r.low ??= 0; r.role ??= null }
   s.led = s.led || { d: blankLedger(), y: null }; s.stats = s.stats || { built: s.floors.length, hired: 0 };
   for (const f of s.floors) {

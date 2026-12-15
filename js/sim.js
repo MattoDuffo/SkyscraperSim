@@ -32,19 +32,21 @@ const hoursOk = f => f.hours === '24' || (f.hours === 'day') === isDay();
 const nProducts = f => Math.min(3, staffOf(f).length);
 function closedReason(f) {
   if (f.broken) return 'Broken';
-  if (!staffOf(f).length) return 'No staff';
+  if (f.film > S.clock) return 'Film shoot';
+  if (!staffOf(f).some(r => !r.train)) return staffOf(f).length ? 'Staff in training' : 'No staff';
   if (f.unpaid) return 'Unpaid wages';
   if (!hoursOk(f)) return 'Closed for the ' + (isDay() ? 'day' : 'night');
   return '';
 }
 function workPower(r, f) {
-  return (r.skill === TYPES[f.type].skill ? 1 : .6) * (r.passion === f.type ? 1.5 : 1) * (1 + .1 * (r.lvl - 1));
+  if (r.train) return 0;
+  return traitPower(r) * (r.skill === TYPES[f.type].skill ? 1 : .6) * (r.passion === f.type ? 1.5 : 1) * (1 + .1 * (r.lvl - 1));
 }
 const power = f => staffOf(f).reduce((a, r) => a + workPower(r, f), 0);
 const demand = f => TYPES[f.type].demand[isDay() ? 0 : 1] * PRICE[f.price].d * (1 - .5 * (f.dirt || 0));
-const sellRate = f => .08 * power(f) * demand(f);                  // units per second, per product
-const unitPrice = (f, p) => TYPES[f.type].products[p][1] * lvPrice(f) * PRICE[f.price].p * (f.prem ? 1.6 : 1);
-const restockTime = prem => prem ? 40 : 15;
+const sellRate = f => .08 * power(f) * demand(f) * saleBoost() * (f.hype > S.clock ? 1.5 : 1);                  // units per second, per product
+const unitPrice = (f, p) => TYPES[f.type].products[p][1] * lvPrice(f) * PRICE[f.price].p * (f.prem ? 1.6 : 1) * (floorHas(f, 'Charming') ? 1.1 : 1);
+const restockTime = prem => (prem ? 40 : 15) * (1 - .1 * (head('com')?.lvl || 0));
 function restockCost(f, prem) {
   let c = 0; const n = nProducts(f);
   for (let p = 0; p < n; p++) c += (stockMax(f) - f.stock[p]) * TYPES[f.type].products[p][1] * lvPrice(f) * (prem ? .75 : .3);
@@ -87,8 +89,8 @@ function capOf(f) {
 }
 
 function addCash(f, v, key) {
-  const room = capOf(f) - f.cash; v = Math.min(v, Math.max(0, room));
-  f.cash += v; S.led.d[key] += v; flow += v;
+  if (autoCollects(f)) S.coins += v;
+  else { const room = capOf(f) - f.cash; v = Math.min(v, Math.max(0, room)); f.cash += v } S.led.d[key] += v; flow += v;
 }
 function payWages(f, w) {
   S.led.d.wages += w; flow -= w;
@@ -134,7 +136,7 @@ function levelUp(r) {
 // ---- day cycle ----
 function newDay() {
   S.led.y = S.led.d; S.led.d = blankLedger();
-  refreshBoard();
+  refreshBoard(); makeOffers();
   const y = S.led.y, net = y.rent + y.sales + y.tips - y.wages - y.stock;
   notify(`Day ${S.day - 1} closed with ${net >= 0 ? 'a profit' : 'a loss'} of ${fmt(Math.abs(net))} coins.`);
 }
@@ -157,11 +159,12 @@ function tick(dt, offline) {
       for (let p = 0; p < n; p++) if (f.stock[p] > 0) {
         const sold = Math.min(f.stock[p], u); f.stock[p] -= sold; addCash(f, sold * unitPrice(f, p), 'sales');
       }
-      for (const r of staffOf(f)) { r.xp += dt; levelUp(r) }
+      for (const r of staffOf(f)) if (!r.train) { r.xp += dt * (has(r, 'Ambitious') ? 1.5 : 1); levelUp(r) }
       payWages(f, wageRate(f) * dt);
     }
   }
   bstaffTick(dt);
+  bossTick(dt, offline);
   if (!offline) elevTick(dt);
   S.moodT = (S.moodT || 0) + dt;
   if (S.moodT >= 1) { updateMoods(S.moodT); S.moodT = 0; checkStars() }

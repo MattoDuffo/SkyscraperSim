@@ -1,7 +1,7 @@
 // Offline support: always try the network first so updates arrive on the next launch,
 // and fall back to the cached copy when offline.
-const CACHE = 'highrise-v4';
-const FILES = ['./', './index.html', './css/style.css', './js/data.js', './js/state.js', './js/sim.js', './js/tower.js', './js/render.js', './js/ui.js', './js/main.js',
+const CACHE = 'highrise-v5';
+const FILES = ['./', './index.html', './css/style.css', './js/data.js', './js/state.js', './js/sim.js', './js/tower.js', './js/boss.js', './js/render.js', './js/ui.js', './js/main.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
