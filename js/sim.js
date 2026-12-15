@@ -1,8 +1,7 @@
 // Highrise Hustle: economy and simulation (no drawing here)
 const isDay = () => S.t > .25 && S.t < .75;
-const UNLOCK_FLOORS = [0, 4, 8, 12, 20];
-const unlocked = k => S.floors.length >= UNLOCK_FLOORS[TYPES[k].unlock];
-const unlockText = k => `Unlocks at ${UNLOCK_FLOORS[TYPES[k].unlock]} floors`;
+const unlocked = k => S.stars > TYPES[k].unlock;
+const unlockText = k => `Needs a ${TYPES[k].unlock + 1}-star tower`;
 
 const lvPrice = f => 1 + .25 * (f.level - 1);
 const wage = r => .22 * (1 + .15 * (r.lvl - 1)) * (r.home == null ? 1.25 : 1);
@@ -26,11 +25,13 @@ const homeOf = f => IX.home[f.id] || [];
 const floorById = id => IX.floor[id];
 const floorIndex = f => IX.idx[f.id] ?? S.floors.indexOf(f);
 const population = () => S.res.filter(r => r.home != null).length;
+const isBiz = f => TYPES[f.type].kind === 'biz';
 
 // ---- businesses ----
 const hoursOk = f => f.hours === '24' || (f.hours === 'day') === isDay();
 const nProducts = f => Math.min(3, staffOf(f).length);
 function closedReason(f) {
+  if (f.broken) return 'Broken';
   if (!staffOf(f).length) return 'No staff';
   if (f.unpaid) return 'Unpaid wages';
   if (!hoursOk(f)) return 'Closed for the ' + (isDay() ? 'day' : 'night');
@@ -40,7 +41,7 @@ function workPower(r, f) {
   return (r.skill === TYPES[f.type].skill ? 1 : .6) * (r.passion === f.type ? 1.5 : 1) * (1 + .1 * (r.lvl - 1));
 }
 const power = f => staffOf(f).reduce((a, r) => a + workPower(r, f), 0);
-const demand = f => TYPES[f.type].demand[isDay() ? 0 : 1] * PRICE[f.price].d;
+const demand = f => TYPES[f.type].demand[isDay() ? 0 : 1] * PRICE[f.price].d * (1 - .5 * (f.dirt || 0));
 const sellRate = f => .08 * power(f) * demand(f);                  // units per second, per product
 const unitPrice = (f, p) => TYPES[f.type].products[p][1] * lvPrice(f) * PRICE[f.price].p * (f.prem ? 1.6 : 1);
 const restockTime = prem => prem ? 40 : 15;
@@ -74,7 +75,7 @@ const wageRate = f => closedReason(f) && !f.unpaid ? 0 : staffOf(f).reduce((a, r
 // ---- homes and lobby ----
 function rentOf(r, f) {
   const job = r.job == null ? 1 : r.job != null && floorById(r.job)?.type === r.passion ? 1.7 : 1.3;
-  return .35 * (1 + .3 * (f.level - 1)) * job;
+  return .35 * (1 + .3 * (f.level - 1)) * job * moodRent(r) * (f.broken ? .5 : 1);
 }
 const homeRate = f => homeOf(f).reduce((a, r) => a + rentOf(r, f), 0);
 const tipRate = f => (.15 + .03 * population()) * (1 + .3 * (f.level - 1));
@@ -110,17 +111,17 @@ function moveIn() {
 function refreshBoard() {
   S.board = [0, 1, 2].map(() => { const p = newPerson(null); p.lvl = 1 + Math.floor(Math.random() * Math.min(5, 1 + S.day / 3)); return p });
 }
-function assign(r, f) {
+function assign(r, f, role) {
   if (staffOf(f).length >= 3) return false;
-  r.job = f.id; reindex(); return true;
+  r.job = f.id; r.role = TYPES[f.type].kind === 'fac' ? role || 'janitor' : null; reindex(); return true;
 }
-function hireFromBoard(i, f) {
+function hireFromBoard(i, f, role) {
   const c = S.board[i]; if (!c || staffOf(f).length >= 3) return false;
   const fee = boardFee(c); if (S.coins < fee) return false;
-  S.coins -= fee; S.board.splice(i, 1); c.job = f.id; S.res.push(c); S.stats.hired++; reindex(); return true;
+  S.coins -= fee; S.board.splice(i, 1); S.res.push(c); assign(c, f, role); S.stats.hired++; reindex(); return true;
 }
 function unassign(r) {
-  r.job = null;
+  r.job = null; r.role = null; r.at = null;
   if (r.home == null) S.res.splice(S.res.indexOf(r), 1);   // commuters leave when let go
   reindex();
 }
@@ -139,12 +140,13 @@ function newDay() {
 }
 
 // ---- main tick ----
-function tick(dt) {
+function tick(dt, offline) {
   S.clock = (S.clock || 0) + dt;
   S.t += dt / DAY_LEN; if (S.t >= 1) { S.t -= 1; S.day++; newDay() }
   reindex();
   for (const f of S.floors) {
     const k = TYPES[f.type].kind;
+    upkeepTick(f, dt);
     if (k === 'home') addCash(f, homeRate(f) * dt, 'rent');
     else if (k === 'lobby') addCash(f, tipRate(f) * dt, 'tips');
     else if (k === 'biz') {
@@ -159,8 +161,12 @@ function tick(dt) {
       payWages(f, wageRate(f) * dt);
     }
   }
+  bstaffTick(dt);
+  if (!offline) elevTick(dt);
+  S.moodT = (S.moodT || 0) + dt;
+  if (S.moodT >= 1) { updateMoods(S.moodT); S.moodT = 0; checkStars() }
   S.moveT = (S.moveT || 0) + dt;
-  if (S.moveT > 9) { S.moveT = 0; moveIn() }
+  if (S.moveT > moveInDelay()) { S.moveT = 0; moveIn() }
 }
 
 let flow = 0;   // running total of income minus wages, used for the coins-per-second readout

@@ -16,7 +16,7 @@ let S;
 
 function freshState() {
   const s = { v: 2, coins: 120, t: .3, day: 1, last: Date.now(), mute: false, nextId: 1,
-    floors: [], res: [], board: [], elev: { speed: 0, cars: 1 },
+    floors: [], res: [], board: [], elev: { speed: 0, cars: 1 }, stars: 1, avgWait: 0,
     led: { d: blankLedger(), y: null }, stats: { built: 1, hired: 0 } };
   S = s;
   s.floors.push(newFloor('lobby'));
@@ -26,7 +26,7 @@ function blankLedger() { return { rent: 0, sales: 0, tips: 0, wages: 0, stock: 0
 
 function newFloor(type) {
   const T = TYPES[type];
-  const f = { id: S.nextId++, type, level: 1, cash: 0, born: 0 };
+  const f = { id: S.nextId++, type, level: 1, cash: 0, born: 0, dirt: 0, wear: 0, broken: false };
   if (T.kind === 'biz') {
     f.stock = [0, 0, 0]; f.prem = false; f.restock = null; f.price = 1; f.unpaid = false;
     f.hours = type === 'lounge' ? 'night' : type === 'hotel' ? '24' : 'day';
@@ -38,7 +38,7 @@ function newPerson(home) {
   const skill = pick(Object.keys(SKILLS));
   const passions = Object.keys(TYPES).filter(k => TYPES[k].skill === skill);
   return { id: S.nextId++, name: pick(FIRST) + ' ' + pick(LAST) + '.', skill, passion: pick(passions),
-    home, job: null, lvl: 1, xp: 0, mood: 70, traits: [], look: [pick(SKIN), pick(HAIR), pick(SHIRT)] };
+    home, job: null, role: null, lvl: 1, xp: 0, mood: 70, low: 0, traits: [], look: [pick(SKIN), pick(HAIR), pick(SHIRT)] };
 }
 
 function save() { S.last = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)) } catch (e) {} }
@@ -54,9 +54,11 @@ function loadState() {
 // Fill in fields added by later versions so older v2 saves keep working.
 function upgradeSave(s) {
   s.res = s.res || []; s.board = s.board || []; s.elev = s.elev || { speed: 0, cars: 1 };
+  s.elev.cars ??= 1; s.stars ??= 1; s.avgWait ??= 0;
+  for (const r of s.res) { r.mood ??= 70; r.low ??= 0; r.role ??= null }
   s.led = s.led || { d: blankLedger(), y: null }; s.stats = s.stats || { built: s.floors.length, hired: 0 };
   for (const f of s.floors) {
-    f.born = -1e9;
+    f.born = -1e9; f.dirt ??= 0; f.wear ??= 0; f.broken ??= false;
     if (TYPES[f.type].kind === 'biz') { f.stock = f.stock || [0,0,0]; f.price ??= 1; f.hours ??= 'day'; }
   }
 }

@@ -34,7 +34,23 @@ const TYPES = {
             desc: 'Guests check in around the clock. Pricey to run, very profitable.' },
   lounge: { name: 'Sky lounge', kind: 'biz', skill: 'nightlife', cost: 4, body: '#34395e', trim: '#1d2140', unlock: 4,
             demand: [.3, 1.6], products: [['Mocktails', 10], ['Live music', 16], ['VIP tables', 26]],
-            desc: 'Comes alive after dark. Loud for anyone living next door.' }
+            desc: 'Comes alive after dark. Loud for anyone living next door.' },
+  staffroom: { name: 'Staff room', kind: 'fac', cost: 1.4, body: '#9aa3b5', trim: '#646d82', unlock: 0,
+            desc: 'Base for up to 3 building staff: janitors, technicians and security.' }
+};
+
+const ROLES = {
+  janitor: { n: 'Janitor',    c: '#2fa3a0', d: 'Cleans the dirtiest floors.' },
+  tech:    { n: 'Technician', c: '#e07b2a', d: 'Repairs worn and broken floors.' },
+  guard:   { n: 'Security',   c: '#4a5a8a', d: 'Keeps noisy floors calm and stops trouble.' }
+};
+
+// What the tower needs to earn each star. Stars unlock new floor types.
+const STAR_REQ = {
+  2: [['pop', 10], ['mood', 50]],
+  3: [['pop', 30], ['mood', 58], ['bstaff', 1], ['types', 4]],
+  4: [['pop', 60], ['mood', 64], ['wait', 12], ['types', 5]],
+  5: [['pop', 100], ['mood', 70], ['wait', 10], ['types', 6]]
 };
 
 const HOURS = { day: 'Day', night: 'Night', '24': '24 h' };

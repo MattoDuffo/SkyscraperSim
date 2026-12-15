@@ -13,7 +13,7 @@ $('mute').textContent = S.mute ? '🔇' : '🔊';
   const away = Math.min(8 * 3600, (Date.now() - S.last) / 1000);
   if (away > 20) {
     const f0 = flow; let left = away;
-    while (left > 0) { const d = Math.min(5, left); tick(d); left -= d }
+    while (left > 0) { const d = Math.min(5, left); tick(d, true); left -= d }
     const got = flow - f0, hrs = Math.floor(away / 3600), min = Math.floor(away % 3600 / 60);
     setTimeout(() => toast(`Welcome back! In ${hrs ? hrs + 'h ' : ''}${min}m away your tower ${got >= 0 ? 'made' : 'lost'} ${fmt(Math.abs(got))} coins. Tap floors to collect.`), 500);
   }

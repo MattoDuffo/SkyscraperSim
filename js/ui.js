@@ -27,7 +27,8 @@ function fitTags(r, f) {
   return t.join('');
 }
 function personRow(r, extra, right) {
-  return `<div class="row">${av(r)}<div class="t"><b>${esc(r.name)} <small>Lv ${r.lvl}</small></b><span>${chip(r.skill)} ${heart(r.passion)}${r.traits?.length ? ' ' + traitTags(r) : ''}</span>${extra ? `<span>${extra}</span>` : ''}</div>${right || ''}</div>`;
+  const mood = r.home != null || r.job != null ? ` <small class="mood" style="color:${moodColor(r.mood)}">mood ${Math.round(r.mood)}</small>` : '';
+  return `<div class="row">${av(r)}<div class="t"><b>${esc(r.name)} <small>Lv ${r.lvl}</small>${mood}</b><span>${chip(r.skill)} ${heart(r.passion)}${r.traits?.length ? ' ' + traitTags(r) : ''}</span>${extra ? `<span>${extra}</span>` : ''}</div>${right || ''}</div>`;
 }
 let traitTags = () => '';   // filled in by a later phase
 
@@ -58,30 +59,38 @@ const VIEWS = {
     if (T.kind === 'home') {
       const rs = homeOf(f);
       h += `<div class="stats"><div>Residents<b>${rs.length}/${aptCap(f)}</b></div><div>Rent<b>${per(homeRate(f))}</b></div><div>Holds<b>${fmt(capOf(f))}</b></div></div>`;
+      const mf = moodFactors(f);
+      h += `<h3>Mood</h3><p class="note">Happy residents pay up to 40% more rent. Very unhappy ones move out.</p><div class="factors">${mf.map(([n, v]) => `<span class="${v > 0 ? 'good' : v < 0 ? 'bad' : ''}">${n} <b>${v > 0 ? '+' : ''}${v}</b></span>`).join('')}</div>`;
       h += `<h3>Residents</h3><p class="note">Employed residents pay 30% more rent, and 70% more if they work their dream job.</p>`;
       h += rs.map(r => { const j = r.job != null && floorById(r.job);
         return personRow(r, j ? `Works at ${fname(j)}` : 'Looking for work', j ? btn('floorV', j.id, 'Visit', null, 'ghost') : btn('assignV', r.id, 'Find job')) }).join('') || '<p class="note">Nobody yet. New residents move in every few seconds while there is room.</p>';
       h += upgradeRow(f, `+30% rent${(f.level + 1) % 3 === 0 ? ', room for one more resident' : ''}`);
     }
     if (T.kind === 'biz') h += bizPanel(f);
+    if (T.kind === 'fac') h += facPanel(f);
+    h += conditionPanel(f);
     return h;
   },
 
   hire(v) {
-    const f = floorById(v.id), T = TYPES[f.type];
+    const f = floorById(v.id), T = TYPES[f.type], fac = T.kind === 'fac', role = v.role || 'janitor';
     const free = S.res.filter(r => r.job == null && r.home != null).sort((a, b) => fit(b, f) - fit(a, f) || b.lvl - a.lvl);
-    let h = `<h2>Hire for ${fname(f)}</h2><p>Best fit: ${SKILLS[T.skill].n} skill, and anyone whose dream job is a ${T.name}. ${staffOf(f).length}/3 slots filled.</p>`;
+    let h = `<h2>Hire for ${fname(f)}</h2>`;
+    if (fac) h += `<p>Any skill can do building work. Choose the job first. ${staffOf(f).length}/3 slots filled.</p>${seg('role', f.id, Object.entries(ROLES).map(([k, r]) => [k, r.n]), role)}<p class="note">${ROLES[role].d}</p>`;
+    else h += `<p>Best fit: ${SKILLS[T.skill].n} skill, and anyone whose dream job is a ${T.name}. ${staffOf(f).length}/3 slots filled.</p>`;
+    const tags = r => fac ? '' : fitTags(r, f) + ' · ';
+    const rv = fac ? ',' + role : '';
     h += `<h3>Residents looking for work</h3>`;
-    h += free.map(r => personRow(r, fitTags(r, f) + ` · wage ${per(wage(r))}`, btn('assign', `${r.id},${f.id}`, 'Hire'))).join('') || '<p class="note">No unemployed residents. Build more apartments, or hire from the job board.</p>';
+    h += free.map(r => personRow(r, tags(r) + `wage ${per(wage(r))}`, btn('assign', `${r.id},${f.id}${rv}`, 'Hire'))).join('') || '<p class="note">No unemployed residents. Build more apartments, or hire from the job board.</p>';
     h += `<h3>Job board</h3><p class="note">Commuters cost a signing fee and 25% higher wages. New candidates every morning.</p>`;
-    h += S.board.map((c, k) => personRow(c, fitTags(c, f) + ` · wage ${per(wage(c))}`, btn('board', `${k},${f.id}`, fmt(boardFee(c)), boardFee(c)))).join('') || '<p class="note">Everyone has been hired today. Check back tomorrow.</p>';
+    h += S.board.map((c, k) => personRow(c, tags(c) + `wage ${per(wage(c))}`, btn('board', `${k},${f.id}${rv}`, fmt(boardFee(c)), boardFee(c)))).join('') || '<p class="note">Everyone has been hired today. Check back tomorrow.</p>';
     h += btn('floorV', f.id, '← Back to the floor', null, 'ghost wide');
     return h;
   },
 
   assign(v) {
     const r = S.res.find(p => p.id === v.id); if (!r) return '';
-    const fl = S.floors.filter(f => TYPES[f.type].kind === 'biz' && staffOf(f).length < 3).sort((a, b) => fit(r, b) - fit(r, a));
+    const fl = S.floors.filter(f => isBiz(f) && staffOf(f).length < 3).sort((a, b) => fit(r, b) - fit(r, a));
     let h = `<h2>Find a job for ${esc(r.name)}</h2><p>${chip(r.skill)} ${heart(r.passion)}</p>`;
     h += fl.map(f => `<div class="row"><div class="sw" style="background:${TYPES[f.type].body}">${TYPES[f.type].name[0]}</div><div class="t"><b>${fname(f)}</b><span>${fitTags(r, f)} · ${staffOf(f).length}/3 staff</span></div>${btn('assign', `${r.id},${f.id}`, 'Assign')}</div>`).join('')
       || '<p class="note">No business has a free slot. Build a café, office or shop first.</p>';
@@ -99,6 +108,16 @@ const VIEWS = {
     return h;
   },
 
+  rating() {
+    let h = `<h2>Tower rating</h2><p>${stars(S.stars)} Stars unlock new kinds of floor and attract residents faster.</p>`;
+    for (let s = 2; s <= 5; s++) {
+      const unl = Object.keys(TYPES).filter(k => TYPES[k].unlock === s - 1).map(k => TYPES[k].name).join(', ');
+      h += `<h3>${s} stars ${S.stars >= s ? '<span class="tag good">Earned</span>' : ''}</h3>${unl ? `<p class="note">Unlocks: ${unl}</p>` : ''}`;
+      if (S.stars < s) h += `<div class="factors">${STAR_REQ[s].map(q => { const m = METRIC[q[0]], ok = metReq(q);
+        return `<span class="${ok ? 'good' : 'bad'}">${m.n}: ${m.f(m.v())} / ${q[1]} <b>${ok ? '✓' : '✗'}</b></span>` }).join('')}</div>`;
+    }
+    return h;
+  },
   tower() {
     const L = S.led, row = (n, k, sign) => `<tr><td>${n}</td><td>${sign}${fmt(L.d[k])}</td><td>${L.y ? sign + fmt(L.y[k]) : '–'}</td></tr>`;
     const net = l => l.rent + l.sales + l.tips - l.wages - l.stock;
@@ -106,11 +125,31 @@ const VIEWS = {
     h += `<div class="stats"><div>Floors<b>${S.floors.length}</b></div><div>Residents<b>${population()}</b></div><div>Staff<b>${S.res.filter(r => r.job != null).length}</b></div></div>`;
     h += `<h3>Ledger</h3><table class="led"><tr><th></th><th>Today</th><th>Yesterday</th></tr>${row('Rent', 'rent', '+')}${row('Sales', 'sales', '+')}${row('Lobby tips', 'tips', '+')}${row('Wages', 'wages', '−')}${row('Stock', 'stock', '−')}
       <tr class="net"><td>Profit</td><td>${fmt(net(L.d))}</td><td>${L.y ? fmt(net(L.y)) : '–'}</td></tr></table>`;
-    h += `<h3>Building</h3>` + towerExtras();
+    h += `<h3>Rating</h3><div class="row"><div class="t"><b>${stars(S.stars)}</b><span>${S.stars < 5 ? 'See what the next star needs.' : 'Top rated tower.'}</span></div>${btn('rating', 0, 'Details', null, 'ghost')}</div>`;
+    h += `<h3>Elevators</h3><p class="note">Average wait: ${S.avgWait.toFixed(1)} s. Waits over 12 s upset residents.</p>` + towerExtras();
     return h;
   }
 };
-let towerExtras = () => `<div class="row"><div class="t"><b>Faster elevator · level ${S.elev.speed}</b><span>Cars move faster.</span></div>${btn('elevSpeed', 0, fmt(elevSpeedCost()), elevSpeedCost())}</div>`;
+let towerExtras = () => `<div class="row"><div class="t"><b>Faster motors · level ${S.elev.speed}</b><span>All cars move faster.</span></div>${btn('elevSpeed', 0, fmt(elevSpeedCost()), elevSpeedCost())}</div>` +
+  (S.elev.cars < 4 ? `<div class="row"><div class="t"><b>Add a car · ${S.elev.cars}/4</b><span>Another shaft serves the whole tower.</span></div>${btn('elevCar', 0, fmt(carCost()), carCost())}</div>` : '');
+const stars = n => '<span class="stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></span>';
+function conditionPanel(f) {
+  const cc = cleanCost(f), rc = repairCost(f);
+  return `<h3>Condition</h3><div class="prod"><b>Clean</b><span>${Math.round((1 - f.dirt) * 100)}%</span>${bar(1 - f.dirt, f.dirt > .5 ? '#ff5a5a' : '#7ef08a')}${btn('clean', f.id, cc ? fmt(cc) : '—', cc || 1e18, 'mini')}</div>
+    <div class="prod"><b>Repair</b><span>${f.broken ? 'Broken' : Math.round((1 - f.wear) * 100) + '%'}</span>${bar(1 - f.wear, f.wear > .6 ? '#ff5a5a' : '#8fd3ff')}${btn('repair', f.id, rc ? fmt(rc) : '—', rc || 1e18, 'mini')}</div>
+    <p class="note">Dirt drives customers away and upsets residents. Fully worn floors break. Building staff from a staff room do this for free.</p>`;
+}
+function facPanel(f) {
+  const st = staffOf(f);
+  let h = `<div class="status ${f.unpaid ? 'off' : 'on'}">${f.unpaid ? 'Unpaid wages' : 'On duty'} · wages ${per(st.reduce((a, r) => a + wage(r), 0))}</div><h3>Building staff ${st.length}/3</h3>`;
+  for (let k = 0; k < 3; k++) {
+    const r = st[k];
+    if (r) { const at = r.at != null && floorById(r.at);
+      h += personRow(r, `<span class="chip" style="background:${ROLES[r.role].c}">${ROLES[r.role].n}</span> ${at ? 'working on floor ' + (floorIndex(at) + 1) : 'waiting for work'}`, btn('unassign', r.id, 'Let go', null, 'ghost')) }
+    else h += `<div class="row empty"><div class="t"><b>Empty slot</b><span>Janitor, technician or security</span></div>${btn('hireV', f.id, 'Hire')}</div>`;
+  }
+  return h;
+}
 
 function bizPanel(f) {
   const T = TYPES[f.type], st = staffOf(f), cr = closedReason(f), n = nProducts(f);
@@ -151,10 +190,15 @@ const ACT = {
   price(id, k) { floorById(+id).price = +k },
   hours(id, h) { floorById(+id).hours = h },
   unassign(rid) { const r = S.res.find(p => p.id === +rid); if (r) unassign(r) },
-  assign(rid, fid) { const r = S.res.find(p => p.id === +rid), f = floorById(+fid); if (r && f && assign(r, f)) { blip(700); openView({ k: 'floor', id: f.id }) } },
-  board(k, fid) { const f = floorById(+fid); if (hireFromBoard(+k, f)) { blip(700); openView({ k: 'floor', id: f.id }) } },
+  assign(rid, fid, role) { const r = S.res.find(p => p.id === +rid), f = floorById(+fid); if (r && f && assign(r, f, role)) { blip(700); openView({ k: 'floor', id: f.id }) } },
+  board(k, fid, role) { const f = floorById(+fid); if (hireFromBoard(+k, f, role)) { blip(700); openView({ k: 'floor', id: f.id }) } },
   elevSpeed() { const c = elevSpeedCost(); if (S.coins < c) return; S.coins -= c; S.elev.speed++; blip(520) },
   floorV(id) { openView({ k: 'floor', id: +id }) },
+  role(id, r) { openView({ k: 'hire', id: +id, role: r }) },
+  rating() { openView({ k: 'rating' }) },
+  clean(id) { if (cleanNow(floorById(+id))) blip(600) },
+  repair(id) { if (repairNow(floorById(+id))) blip(500) },
+  elevCar() { const c = carCost(); if (S.coins < c || S.elev.cars >= 4) return; S.coins -= c; S.elev.cars++; blip(520) },
   hireV(id) { openView({ k: 'hire', id: +id }) },
   assignV(id) { openView({ k: 'assign', id: +id }) },
   people(tab) { openView({ k: 'people', tab }) }
@@ -168,6 +212,7 @@ sb.addEventListener('click', e => {
 $('bBuild').onclick = () => openView({ k: 'build' });
 $('bPeople').onclick = () => openView({ k: 'people', tab: 'free' });
 $('bTower').onclick = () => openView({ k: 'tower' });
+$('clock').onclick = () => openView({ k: 'rating' });
 
 // ---- heads-up display and messages ----
 let netRate = 0;
@@ -175,7 +220,7 @@ function hud() {
   $('coins').textContent = fmt(S.coins);
   $('rate').textContent = (netRate >= 0 ? '+' : '') + (Math.abs(netRate) < 100 ? netRate.toFixed(1) : fmt(netRate)) + ' / sec';
   const hh = Math.floor(S.t * 24), mm = Math.floor((S.t * 24 % 1) * 60);
-  $('clock').textContent = `Day ${S.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  $('clock').innerHTML = `${stars(S.stars)}<span>Day ${S.day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span>`;
   const free = S.res.filter(r => r.job == null && r.home != null).length;
   $('bPeopleC').textContent = free ? `${free} need work` : `${S.res.length} people`;
   hudExtras();

@@ -5,7 +5,8 @@ function resize() {
   dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight;
   cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-const TW = () => Math.min(W - 130, 340), TX = () => Math.max(28, (W - TW()) / 2 - 30);
+const TW = () => Math.min(W - 130, 340 + 26 * (S.elev.cars - 1)), TX = () => Math.max(28, (W - TW()) / 2 - 30);
+const shaftW = () => 8 + 26 * S.elev.cars;
 const floorY = i => H - GROUND - (i + 1) * FH + camY;
 const towerH = () => S.floors.length * FH;
 const maxCam = () => Math.max(0, towerH() + 160 - (H - GROUND - 90));
@@ -81,6 +82,8 @@ function interior(f, x, wy, iw, wh, lit) {
       for (let j = 0; j < 4; j++) { cx.fillStyle = ['#ff6b6b', '#ffd34d', '#6bc4ff', '#7ad37a'][(j + k) % 4]; cx.fillRect(px + 2 + j * 8, wy + 2, 6, 6); cx.fillRect(px + 2 + j * 8, wy + 14, 6, 6) } } }
   if (t === 'gym') for (let k = 0; k < 3; k++) { const px = x + 26 + k * iw / 3; cx.fillStyle = '#333'; cx.fillRect(px, wy + wh - 20, 24, 3); cx.fillRect(px - 3, wy + wh - 25, 5, 13); cx.fillRect(px + 22, wy + wh - 25, 5, 13) }
   if (t === 'hotel') { cx.fillStyle = '#7d58a6'; cx.font = '700 13px Fredoka'; cx.fillText('HOTEL', x + 16, wy + 15); for (let k = 0; k < 4; k++) { cx.fillStyle = '#fff'; cx.fillRect(x + 20 + k * iw / 4, wy + wh - 12, iw / 4 - 18, 8); cx.fillStyle = '#c3a0e8'; cx.fillRect(x + 20 + k * iw / 4, wy + wh - 16, 8, 5) } }
+  if (t === 'staffroom') { for (let k = 0; k < 6; k++) { cx.fillStyle = k % 2 ? '#7d879c' : '#8f99ae'; cx.fillRect(x + 18 + k * 14, wy + 6, 12, wh - 8); cx.fillStyle = '#ddd'; cx.fillRect(x + 27 + k * 14, wy + 14, 2, 4) }
+    cx.fillStyle = '#6a4a30'; cx.fillRect(x + iw / 2 + 20, wy + wh - 14, 50, 4) }
   if (t === 'lounge') { for (let k = 0; k < 8; k++) { cx.fillStyle = ['#ff6b9a', '#ffd34d', '#6be3ff'][k % 3]; cx.globalAlpha = .5 + .5 * Math.sin(now / 300 + k); cx.beginPath(); cx.arc(x + 18 + k * iw / 8, wy + 6, 3, 0, 7); cx.fill() } cx.globalAlpha = 1;
     cx.fillStyle = '#1d2140'; cx.fillRect(x + 20, wy + wh - 16, iw - 24, 6) }
 }
@@ -104,8 +107,8 @@ function drawFloor(f, i, L) {
   cx.fillStyle = T.body; cx.fillRect(x, yy, w, h);
   cx.fillStyle = T.trim; cx.fillRect(x - 4, yy + h - 6, w + 8, 6);
   if (grow < 1) { cx.restore(); return }
-  const shaft = x + w - 34, lit = L < .45, wy = y + 8, wh = FH - 24, iw = shaft - x - 18;
-  const closed = T.kind === 'biz' ? closedReason(f) : '';
+  const shaft = x + w - shaftW(), lit = L < .45, wy = y + 8, wh = FH - 24, iw = shaft - x - 18;
+  const closed = T.kind === 'biz' ? closedReason(f) : f.broken ? 'Broken' : f.unpaid ? 'Unpaid wages' : '';
   cx.fillStyle = lit && !closed ? (f.type === 'lounge' ? '#ffcf5a' : '#ffe7a6') : mix('#9bd4ff', '#d8f0ff', .4);
   rr(x + 10, wy, iw, wh, 6); cx.fill();
   interior(f, x, wy, iw, wh, lit);
@@ -126,8 +129,13 @@ function drawFloor(f, i, L) {
     const n = Math.min(4, 1 + Math.floor(population() / 8));
     for (let k = 0; k < n; k++) { const ph = now / 1000 * (.3 + k * .05) + k * 2.6; person(x + 18 + (Math.sin(ph) * .5 + .5) * (iw - 16), wy + wh, crowd(k + 3), ph * 14) }
   }
+  // building staff at work here
+  for (const r of S.res) if (r.at === f.id && r.role) { const ph = now / 700 + r.id; const px = x + 30 + (Math.sin(ph * .3) * .5 + .5) * (iw - 40);
+    person(px, wy + wh, [r.look[0], r.look[1], ROLES[r.role].c], ph * 6);
+    cx.strokeStyle = r.role === 'janitor' ? '#c9a46a' : '#555'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(px + 4, wy + wh - 10); cx.lineTo(px + 9, wy + wh); cx.stroke() }
   cx.restore();
-  if (closed) { cx.fillStyle = 'rgba(20,22,50,.35)'; rr(x + 10, wy, iw, wh, 6); cx.fill(); sign(x + 10 + iw / 2, wy + wh / 2, closed.toUpperCase(), f.unpaid ? '#d93d3d' : '#2a2f6b') }
+  if (f.dirt > .1) { cx.fillStyle = `rgba(110,80,40,${f.dirt * .45})`; for (let k = 0; k < 7; k++) { cx.beginPath(); cx.arc(x + 20 + ((k * 53 + f.id * 31) % (iw - 20)), wy + wh - 4 - ((k * 17) % 14), 4 + (k % 3) * 2, 0, 7); cx.fill() } }
+  if (closed) { cx.fillStyle = 'rgba(20,22,50,.35)'; rr(x + 10, wy, iw, wh, 6); cx.fill(); sign(x + 10 + iw / 2, wy + wh / 2, closed.toUpperCase(), f.unpaid || f.broken ? '#d93d3d' : '#2a2f6b') }
 
   // strip under the windows: stock bars or residents
   const sy = y + FH - 15;
@@ -141,9 +149,11 @@ function drawFloor(f, i, L) {
     else if (n && stockLeft(f) === 0 && !closed) sign(x + iw - 18, wy + 12, 'SOLD OUT', '#d93d3d');
   } else if (T.kind === 'home') {
     const cap = aptCap(f), n = homeOf(f).length;
-    for (let k = 0; k < cap; k++) { cx.fillStyle = k < n ? '#fff' : 'rgba(0,0,0,.25)'; cx.beginPath(); cx.arc(x + 16 + k * 11, sy + 3, 3.5, 0, 7); cx.fill() }
+    const hs = homeOf(f);
+    for (let k = 0; k < cap; k++) { cx.fillStyle = k < n ? moodColor(hs[k].mood) : 'rgba(0,0,0,.25)'; cx.beginPath(); cx.arc(x + 16 + k * 11, sy + 3, 3.5, 0, 7); cx.fill() }
   }
-  cx.fillStyle = 'rgba(0,0,0,.25)'; cx.fillRect(shaft, y + 6, 26, FH - 12);
+  cx.fillStyle = 'rgba(0,0,0,.25)'; for (let c = 0; c < S.elev.cars; c++) cx.fillRect(shaft + 4 + c * 26, y + 6, 24, FH - 12);
+  if (f.type === 'staffroom') sign(x + iw - 10, wy + 12, `${staffOf(f).length}/3 STAFF`, '#646d82');
   cx.fillStyle = '#fff'; rr(x - 16, y + FH / 2 - 12, 26, 22, 8); cx.fill(); cx.fillStyle = T.trim; cx.font = '700 13px Fredoka'; cx.textAlign = 'center'; cx.fillText(f.level, x - 3, y + FH / 2 + 4); cx.textAlign = 'left';
   if (f.cash >= 1 && (T.kind !== 'biz' || f.cash > 2) && !autoCollects(f)) bubble(x + w + 4, y + FH / 2, f);
   if (sel === f.id) { cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.setLineDash([6, 5]); cx.strokeRect(x - 2, y + 1, w + 4, FH - 2); cx.setLineDash([]) }
@@ -156,12 +166,20 @@ function drawRoof() {
   cx.fillStyle = Math.sin(now / 400) > 0 ? '#ff3b3b' : '#7a1d1d'; cx.beginPath(); cx.arc(x + 42, y - 72, 5, 0, 7); cx.fill();
   cx.fillStyle = '#8a5a3a'; rr(x + w / 2 - 20, y - 40, 40, 28, 6); cx.fill();
 }
-function drawElevator(dt) {
-  const e = elevAnim, n = S.floors.length;
-  if (e.wait > 0) e.wait -= dt; else { const sp = (1.2 + S.elev.speed * .5) * dt, d = e.to - e.y;
-    if (Math.abs(d) < sp) { e.y = e.to; e.wait = .8 + Math.random() * 1.2; e.to = Math.floor(Math.random() * n) } else e.y += Math.sign(d) * sp }
-  const x = TX() + TW() - 32, y = H - GROUND - (e.y + 1) * FH + camY + 9;
-  cx.fillStyle = '#ffd34d'; rr(x, y, 22, FH - 18, 4); cx.fill(); cx.fillStyle = '#c8941a'; cx.fillRect(x + 10, y + 2, 2, FH - 22);
+function drawElevator() {
+  const sx = TX() + TW() - shaftW();
+  // people waiting, lined up beside the shafts
+  const lines = {};
+  for (const w of E.waiting) { const k = lines[w.from] = (lines[w.from] || 0) + 1; if (k > 6) continue;
+    person(sx - 2 - k * 7, floorY(w.from) + FH - 16, w.look, 0, true) }
+  for (const f in lines) if (lines[f] > 6) sign(sx - 52, floorY(+f) + 14, '+' + (lines[f] - 6), '#d93d3d');
+  E.cars.forEach((c, k) => {
+    const x = sx + 6 + k * 26, y = H - GROUND - (c.y + 1) * FH + camY + 9;
+    cx.fillStyle = c.broken ? '#9a9a9a' : '#ffd34d'; rr(x, y, 20, FH - 18, 4); cx.fill();
+    cx.fillStyle = c.broken ? '#666' : '#c8941a'; cx.fillRect(x + 9, y + 2, 2, FH - 22);
+    for (let r = 0; r < c.riders.length; r++) { cx.fillStyle = c.riders[r].look[2]; cx.fillRect(x + 3 + (r % 3) * 5, y + FH - 30 - Math.floor(r / 3) * 6, 4, 5) }
+    if (c.broken) sign(x + 10, y - 6, 'FIX', '#d93d3d');
+  });
 }
 function drawFx(dt) {
   for (const p of parts) { p.t += dt; p.vy += (p.dust ? -10 : 380) * dt; p.x += p.vx * dt; p.y += p.vy * dt; cx.globalAlpha = Math.max(0, 1 - p.t / (p.dust ? 1.2 : .8));
@@ -175,7 +193,7 @@ function draw(dt) {
   const L = light();
   drawSky(L); drawCity(L);
   S.floors.forEach((f, i) => drawFloor(f, i, L));
-  drawRoof(); drawElevator(dt); drawGround(L, dt); drawFx(dt);
+  drawRoof(); drawElevator(); drawGround(L, dt); drawFx(dt);
 }
 const pop = (x, y, txt, col) => pops.push({ x, y, txt, col: col || '#fff', t: 0 });
 const burst = (x, y) => { for (let k = 0; k < 10; k++) parts.push({ x, y, vx: (Math.random() - .5) * 160, vy: -60 - Math.random() * 140, t: 0 }) };
