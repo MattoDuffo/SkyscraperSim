@@ -14,8 +14,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 let S;
 
-function freshState() {
-  const s = { v: 2, coins: 120, t: .3, day: 1, last: Date.now(), mute: false, nextId: 1,
+function freshState(site, meta) {
+  const s = { v: 2, coins: 120, site: site || 'harbor', name: 'Highrise', crowned: false, meta: meta || { landmarks: 0, portfolio: [] }, t: .3, day: 1, last: Date.now(), mute: false, nextId: 1,
     floors: [], res: [], board: [], elev: { speed: 0, cars: 1 }, stars: 1, avgWait: 0, prestige: 0, heads: {}, deals: [], offers: [], boost: {},
     led: { d: blankLedger(), y: null }, stats: { built: 1, hired: 0, contracts: 0, trained: 0 } };
   S = s;
@@ -58,6 +58,7 @@ function upgradeSave(s) {
   s.res = s.res || []; s.board = s.board || []; s.elev = s.elev || { speed: 0, cars: 1 };
   s.elev.cars ??= 1; s.stars ??= 1; s.avgWait ??= 0; s.prestige ??= 0; s.heads ??= {}; s.deals ??= []; s.offers ??= []; s.boost ??= {};
   s.stats.contracts ??= 0; s.stats.trained ??= 0;
+  s.site ??= 'harbor'; s.name ??= 'Highrise'; s.crowned ??= false; s.meta ??= { landmarks: 0, portfolio: [] };
   for (const r of s.res) { r.mood ??= 70; r.low ??= 0; r.role ??= null }
   s.led = s.led || { d: blankLedger(), y: null }; s.stats = s.stats || { built: s.floors.length, hired: 0 };
   for (const f of s.floors) {

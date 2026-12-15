@@ -54,6 +54,24 @@ const TRAITS = {
   'Grumpy':     { good: false, d: 'Always 10 mood lower' }
 };
 
+// Where a tower can be built. Each site has its own rules and its own look.
+const SITES = {
+  harbor: { n: 'Harbor City', d: 'A balanced city by the water. No surprises.', mods: {},
+            sky: ['#0b1033', '#4aa8ef', '#2a2560', '#9ad6fb', '#3b3a7a', '#c9ecff'], ground: ['#3d6b3a', '#6fbf5b'], city: ['#262a5a', '#7fa0cc'] },
+  beach:  { n: 'Sunny Bay', d: 'Tourists everywhere: hotels and lounges get 50% more customers. Salty air wears floors out 50% faster.',
+            mods: { demand: { hotel: 1.5, lounge: 1.5 }, wear: 1.5 },
+            sky: ['#1a1040', '#38b6e8', '#3d1f5c', '#8fe0f5', '#6a2f62', '#ffe2b8'], ground: ['#8a7a4a', '#f0d79a'], city: ['#3a2a5a', '#e2b98a'] },
+  tech:   { n: 'Silicon Flats', d: 'Start-ups love it: offices get 60% more customers. Staff expect 30% higher wages.',
+            mods: { demand: { office: 1.6 }, wage: 1.3 },
+            sky: ['#06142a', '#5a8ff0', '#14204a', '#a9c4ff', '#1d2e5e', '#e0e8ff'], ground: ['#2a4a4a', '#5aa89a'], city: ['#12304a', '#7a9ac8'] },
+  snow:   { n: 'Snowpeak', d: 'Cold and cosy: cafés and gyms get 40% more customers. Slushy boots make floors 40% dirtier.',
+            mods: { demand: { cafe: 1.4, gym: 1.4 }, dirt: 1.4 }, snow: true,
+            sky: ['#101a33', '#8db4d8', '#2a3556', '#c8dcef', '#4a5878', '#eef4fa'], ground: ['#7c8aa0', '#f4f7fb'], city: ['#2e3a58', '#9fb0c8'] }
+};
+
+// The tower becomes a city landmark once all of these are met.
+const LANDMARK_REQ = [['stars', 5], ['floors', 40], ['alltypes', 10], ['contracts', 10], ['prestige', 80]];
+
 // Department heads: an always-on perk and an ability with a cooldown.
 const HEADS = {
   res: { n: 'Residential head', stars: 2, cost: 3000, color: '#ef8a6f',

@@ -39,7 +39,7 @@ function updateMoods(dt) {
     }
     r.mood += (clamp(target, 0, 100) - r.mood) * Math.min(1, dt * .05);
     r.low = r.mood < 20 ? r.low + dt : 0;
-    if (r.low > 60 && !r.traits?.includes('Loyal')) {
+    if (r.low > 60 && !r.traits?.includes('Loyal') && !r.legend) {
       if (r.home != null) { notify(`${r.name} was unhappy and moved out.`); r.home = null; r.job = null; S.res.splice(S.res.indexOf(r), 1) }
       else if (r.job != null) { notify(`${r.name} quit.`); unassign(r) }
       reindex(); return;
@@ -108,7 +108,7 @@ function upkeepTick(f, dt) {
   if (k === 'biz' && !closedReason(f)) { d = .0025 * (.5 + demand(f)) * (floorHas(f, 'Tidy') ? .5 : 1); w = .0006 * (floorHas(f, 'Clumsy') ? 1.5 : 1) }
   else if (k === 'home') { d = .0007 * homeOf(f).length; w = .0003 }
   else if (k === 'lobby') { d = .0003 * (1 + population() / 10); w = .0002 }
-  const slow = 1 - .08 * (head('fac')?.lvl || 0); d *= slow; w *= slow;
+  const slow = 1 - .08 * (head('fac')?.lvl || 0); d *= slow * siteMod('dirt'); w *= slow * siteMod('wear');
   f.dirt = Math.min(1, f.dirt + d * dt); f.wear = Math.min(1, f.wear + w * dt);
   if (f.wear >= 1 && !f.broken) { f.broken = true; notify(`${TYPES[f.type].name} on floor ${floorIndex(f) + 1} broke down. Send a technician or call repairs.`) }
 }

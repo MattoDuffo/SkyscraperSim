@@ -4,7 +4,7 @@ const sheet = $('sheet'), sb = $('sb');
 
 function openView(v) { view = v; sel = v.k === 'floor' ? v.id : null; render(); sheet.classList.add('open'); document.body.classList.add('sheet-open'); sheet.scrollTop = 0 }
 function closeSheet() { view = null; sel = null; sheet.classList.remove('open'); document.body.classList.remove('sheet-open') }
-function render() { if (!view) return; reindex(); sb.innerHTML = VIEWS[view.k](view); refreshCosts() }
+function render() { if (!view) return; if ($('tname')) view.name = $('tname').value; if (document.activeElement?.id === 'tname') return; reindex(); sb.innerHTML = VIEWS[view.k](view); refreshCosts() }
 function refreshCosts() { sb.querySelectorAll('[data-cost]').forEach(b => b.disabled = S.coins < +b.dataset.cost) }
 sheet.addEventListener('pointerdown', () => sheetBusy = true);
 addEventListener('pointerup', () => setTimeout(() => sheetBusy = false, 250));
@@ -139,6 +139,34 @@ const VIEWS = {
       return `<div class="row"><div class="t"><b>${n}</b><span>${t ? TRAITS[t].d + ' · ' : ''}${COURSE_TIME[kind]} s</span></div>${btn('enrol', `${r.id},${f.id},${c}`, fmt(cost), cost)}</div>` }).join('');
     return h + btn('enrolV', f.id, '← Back', null, 'ghost wide');
   },
+  landmark() {
+    let h = `<h2>Landmark goals</h2><p>Meet every goal, then crown ${esc(S.name)} as a city landmark. After that you can start a new tower in another city and bring your best people.</p>`;
+    if (S.crowned) h += `<div class="status on">${esc(S.name)} is a landmark.</div>`;
+    else h += `<div class="factors">${LANDMARK_REQ.map(q => { const m = METRIC[q[0]], ok = metReq(q);
+      return `<span class="${ok ? 'good' : 'bad'}">${m.n}: ${m.f(m.v())} / ${q[1]} <b>${ok ? '✓' : '✗'}</b></span>` }).join('')}</div>`;
+    if (!S.crowned) h += `<div class="row"><div class="t"><b>Crown the tower</b><span>Builds a golden spire on top. +25 prestige.</span></div>${landmarkReady() ? btn('crown', 0, fmt(crownCost()), crownCost()) : '<button disabled>Not yet</button>'}</div>`;
+    else h += `<div class="row"><div class="t"><b>Start a new tower</b><span>${esc(S.name)} goes into your portfolio. You keep your landmarks and bring up to ${legendSlots()} legends.</span></div>${btn('siteV', 0, 'Choose city')}</div>`;
+    h += btn('portfolio', 0, 'Portfolio', null, 'ghost wide');
+    return h;
+  },
+  site(v) {
+    const pickd = v.legends || [], key = v.site || 'beach';
+    let h = `<h2>A new tower</h2><p>Pick a city. Each one has its own customers, problems and skyline.</p>`;
+    h += Object.entries(SITES).map(([k, s]) => `<button class="siteb${k === key ? ' on' : ''}" data-a="siteV" data-v="${k}" style="--s1:${s.sky[1]};--s2:${s.ground[1]}"><b>${s.n}</b><span>${s.d}</span></button>`).join('');
+    h += `<h3>Name</h3><input id="tname" maxlength="16" value="${esc(v.name || 'Highrise ' + (S.meta.landmarks + 1))}" aria-label="Tower name">`;
+    h += `<h3>Legends ${pickd.length}/${legendSlots()}</h3><p class="note">Legends keep their level and traits, work 25% harder, never quit and come without a signing fee.</p>`;
+    h += S.res.filter(r => r.lvl >= 2 || r.traits.length).sort((a, b) => b.lvl - a.lvl).slice(0, 30).map(r => {
+      const on = pickd.includes(r.id);
+      return personRow(r, '', `<button class="${on ? '' : 'ghost'}" data-a="legend" data-v="${r.id}" ${!on && pickd.length >= legendSlots() ? 'disabled' : ''}>${on ? 'Coming' : 'Bring'}</button>`) }).join('');
+    h += `<p class="note">Your current tower stays in your portfolio. This cannot be undone.</p>` + btn('go', 0, `Move to ${SITES[key].n}`, null, 'wide');
+    return h;
+  },
+  portfolio() {
+    let h = `<h2>Portfolio</h2><p>${S.meta.landmarks} landmark${S.meta.landmarks === 1 ? '' : 's'}. Each one makes the next tower start with more money and lets you bring another legend.</p>`;
+    h += S.meta.portfolio.map(t => `<div class="row"><div class="sw" style="background:${SITES[t.site].sky[1]}">★</div><div class="t"><b>${esc(t.name)}</b><span>${SITES[t.site].n} · ${t.floors} floors · ${t.pop} residents · crowned on day ${t.day}</span></div></div>`).join('') || '<p class="note">No landmarks yet. Reach the landmark goals to crown your first tower.</p>';
+    h += `<div class="row"><div class="sw" style="background:${site().sky[1]}">●</div><div class="t"><b>${esc(S.name)} (now)</b><span>${site().n} · ${S.floors.length} floors · ${population()} residents</span></div></div>`;
+    return h;
+  },
   rating() {
     let h = `<h2>Tower rating</h2><p>${stars(S.stars)} Stars unlock new kinds of floor and attract residents faster.</p>`;
     for (let s = 2; s <= 5; s++) {
@@ -147,6 +175,7 @@ const VIEWS = {
       if (S.stars < s) h += `<div class="factors">${STAR_REQ[s].map(q => { const m = METRIC[q[0]], ok = metReq(q);
         return `<span class="${ok ? 'good' : 'bad'}">${m.n}: ${m.f(m.v())} / ${q[1]} <b>${ok ? '✓' : '✗'}</b></span>` }).join('')}</div>`;
     }
+    if (S.stars >= 5) h += btn('landmark', 0, 'Landmark goals →', null, 'wide');
     return h;
   },
   tower() {
@@ -156,6 +185,7 @@ const VIEWS = {
     h += `<div class="stats"><div>Floors<b>${S.floors.length}</b></div><div>Residents<b>${population()}</b></div><div>Prestige<b>${Math.floor(S.prestige)}</b></div></div>`;
     h += `<h3>Ledger</h3><table class="led"><tr><th></th><th>Today</th><th>Yesterday</th></tr>${row('Rent', 'rent', '+')}${row('Sales', 'sales', '+')}${row('Lobby tips', 'tips', '+')}${row('Wages', 'wages', '−')}${row('Stock', 'stock', '−')}
       <tr class="net"><td>Profit</td><td>${fmt(net(L.d))}</td><td>${L.y ? fmt(net(L.y)) : '–'}</td></tr></table>`;
+    h += `<h3>Landmark</h3><div class="row"><div class="t"><b>${S.crowned ? 'Crowned' : 'Landmark goals'}</b><span>${S.crowned ? 'Start a new tower in another city.' : LANDMARK_REQ.filter(metReq).length + ' of ' + LANDMARK_REQ.length + ' goals met'}</span></div>${btn('landmark', 0, 'Open', null, 'ghost')}</div>`;
     h += `<h3>Rating</h3><div class="row"><div class="t"><b>${stars(S.stars)}</b><span>${S.stars < 5 ? 'See what the next star needs.' : 'Top rated tower.'}</span></div>${btn('rating', 0, 'Details', null, 'ghost')}</div>`;
     h += `<h3>Elevators</h3><p class="note">Average wait: ${S.avgWait.toFixed(1)} s. Waits over 12 s upset residents.</p>` + towerExtras();
     return h;
@@ -228,6 +258,12 @@ const ACT = {
   floorV(id) { openView({ k: 'floor', id: +id }) },
   role(id, r) { openView({ k: 'hire', id: +id, role: r }) },
   rating() { openView({ k: 'rating' }) },
+  landmark() { openView({ k: 'landmark' }) },
+  portfolio() { openView({ k: 'portfolio' }) },
+  crown() { if (crown()) { confetti(); blip(660); setTimeout(() => blip(990), 150); setTimeout(() => blip(1320), 300) } },
+  siteV(k) { openView({ k: 'site', site: k === '0' ? 'beach' : k, legends: view?.legends || [], name: $('tname')?.value }) },
+  legend(id) { const l = view.legends || (view.legends = []), i = l.indexOf(+id); if (i >= 0) l.splice(i, 1); else if (l.length < legendSlots()) l.push(+id); view.name = $('tname')?.value },
+  go() { const v = view; if (newTower(v.site || 'beach', $('tname')?.value, v.legends || [])) { closeSheet(); save(); toast(`Welcome to ${site().n}! Build your first apartments.`) } },
   hireHead(k) { if (hireHead(k)) blip(700) },
   ability(k) { if (useAbility(k)) blip(880) },
   deal(i) { if (acceptDeal(+i)) blip(700) },

@@ -4,7 +4,7 @@ const unlocked = k => S.stars > TYPES[k].unlock;
 const unlockText = k => `Needs a ${TYPES[k].unlock + 1}-star tower`;
 
 const lvPrice = f => 1 + .25 * (f.level - 1);
-const wage = r => .22 * (1 + .15 * (r.lvl - 1)) * (r.home == null ? 1.25 : 1);
+const wage = r => .22 * (1 + .15 * (r.lvl - 1)) * (r.home == null && !r.legend ? 1.25 : 1) * siteMod('wage');
 const xpNeed = r => 90 * r.lvl;
 const buildCost = type => Math.ceil(30 * Math.pow(1.3, S.floors.length - 1) * TYPES[type].cost);
 const upCost = f => Math.ceil(45 * Math.max(.8, TYPES[f.type].cost) * Math.pow(1.75, f.level) * (1 + floorIndex(f) * .04));
@@ -40,10 +40,10 @@ function closedReason(f) {
 }
 function workPower(r, f) {
   if (r.train) return 0;
-  return traitPower(r) * (r.skill === TYPES[f.type].skill ? 1 : .6) * (r.passion === f.type ? 1.5 : 1) * (1 + .1 * (r.lvl - 1));
+  return traitPower(r) * (r.legend ? 1.25 : 1) * (r.skill === TYPES[f.type].skill ? 1 : .6) * (r.passion === f.type ? 1.5 : 1) * (1 + .1 * (r.lvl - 1));
 }
 const power = f => staffOf(f).reduce((a, r) => a + workPower(r, f), 0);
-const demand = f => TYPES[f.type].demand[isDay() ? 0 : 1] * PRICE[f.price].d * (1 - .5 * (f.dirt || 0));
+const demand = f => TYPES[f.type].demand[isDay() ? 0 : 1] * PRICE[f.price].d * (1 - .5 * (f.dirt || 0)) * siteDemand(f.type);
 const sellRate = f => .08 * power(f) * demand(f) * saleBoost() * (f.hype > S.clock ? 1.5 : 1);                  // units per second, per product
 const unitPrice = (f, p) => TYPES[f.type].products[p][1] * lvPrice(f) * PRICE[f.price].p * (f.prem ? 1.6 : 1) * (floorHas(f, 'Charming') ? 1.1 : 1);
 const restockTime = prem => (prem ? 40 : 15) * (1 - .1 * (head('com')?.lvl || 0));
@@ -124,7 +124,7 @@ function hireFromBoard(i, f, role) {
 }
 function unassign(r) {
   r.job = null; r.role = null; r.at = null;
-  if (r.home == null) S.res.splice(S.res.indexOf(r), 1);   // commuters leave when let go
+  if (r.home == null && !r.legend) S.res.splice(S.res.indexOf(r), 1);   // commuters leave when let go
   reindex();
 }
 function levelUp(r) {

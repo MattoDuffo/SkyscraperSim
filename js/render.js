@@ -30,23 +30,25 @@ function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w
 
 function drawSky(L) {
   const g = cx.createLinearGradient(0, 0, 0, H), dusk = Math.max(0, 1 - Math.abs(L - .5) * 3);
-  g.addColorStop(0, mix('#0b1033', '#4aa8ef', L)); g.addColorStop(.7, mix('#2a2560', '#9ad6fb', L)); g.addColorStop(1, mix('#3b3a7a', '#c9ecff', L));
+  const P = site().sky;
+  g.addColorStop(0, mix(P[0], P[1], L)); g.addColorStop(.7, mix(P[2], P[3], L)); g.addColorStop(1, mix(P[4], P[5], L));
   cx.fillStyle = g; cx.fillRect(0, 0, W, H);
   if (dusk > 0) { const d = cx.createLinearGradient(0, H * .35, 0, H); d.addColorStop(0, 'rgba(255,140,90,0)'); d.addColorStop(1, `rgba(255,140,90,${dusk * .6})`); cx.fillStyle = d; cx.fillRect(0, 0, W, H) }
   if (L < .6) { cx.fillStyle = '#fff'; for (const [s, y, b] of starsBg) { cx.globalAlpha = (1 - L / .6) * (.4 + .6 * Math.abs(Math.sin(now / 900 + b * 9))); cx.fillRect(s * W, y * H * .65, 1.6, 1.6) } cx.globalAlpha = 1 }
   const a = (S.t - .25) * Math.PI * 2, sx = W / 2 - Math.cos(a) * W * .42, sy = H * .62 - Math.sin(a) * H * .5;
   if (sy < H) { cx.fillStyle = '#ffe27a'; cx.shadowColor = '#ffd34d'; cx.shadowBlur = 40; cx.beginPath(); cx.arc(sx, sy, 26, 0, 7); cx.fill(); cx.shadowBlur = 0 }
   const mx = W / 2 + Math.cos(a) * W * .42, my = H * .62 + Math.sin(a) * H * .5;
-  if (my < H) { cx.fillStyle = '#f4f1e6'; cx.beginPath(); cx.arc(mx, my, 18, 0, 7); cx.fill(); cx.fillStyle = mix('#0b1033', '#4aa8ef', L); cx.beginPath(); cx.arc(mx + 7, my - 5, 16, 0, 7); cx.fill() }
+  if (my < H) { cx.fillStyle = '#f4f1e6'; cx.beginPath(); cx.arc(mx, my, 18, 0, 7); cx.fill(); cx.fillStyle = mix(P[0], P[1], L); cx.beginPath(); cx.arc(mx + 7, my - 5, 16, 0, 7); cx.fill() }
   cx.fillStyle = `rgba(255,255,255,${.35 + .55 * L})`;
   for (const c of clouds) { const x = ((c[0] * W * 1.4 + now * .008 * c[2]) % (W * 1.4 + 200)) - 150, y = 40 + c[1] * H * .35 + camY * .15;
     cx.beginPath(); cx.arc(x, y, 22 * c[2], 0, 7); cx.arc(x + 24 * c[2], y - 10 * c[2], 28 * c[2], 0, 7); cx.arc(x + 52 * c[2], y, 20 * c[2], 0, 7); cx.rect(x, y, 52 * c[2], 20 * c[2]); cx.fill() }
 }
 function drawCity(L) {
   const gy = H - GROUND + camY;
-  cx.fillStyle = mix('#1b1d45', '#a9c6e8', L);
+  const C = site().city;
+  cx.fillStyle = mix(C[0], C[1], Math.min(1, L + .15));
   for (const [x, w, h] of far) cx.fillRect(x - 200 + (W - 1000) / 2, gy - h, w, h + 40);
-  for (const [x, w, h, r] of near) { const sx = x - 260 + (W - 1000) / 2; cx.fillStyle = mix('#262a5a', '#7fa0cc', L); cx.fillRect(sx, gy - h, w, h + 40);
+  for (const [x, w, h, r] of near) { const sx = x - 260 + (W - 1000) / 2; cx.fillStyle = mix(C[0], C[1], L); cx.fillRect(sx, gy - h, w, h + 40);
     cx.fillStyle = L < .5 ? 'rgba(255,214,110,.7)' : 'rgba(255,255,255,.25)';
     for (let yy = gy - h + 8; yy < gy - 8; yy += 14) for (let xx = sx + 6; xx < sx + w - 8; xx += 12) if (((xx * 7 + yy * 3 + r * 99) | 0) % 5 < 2) cx.fillRect(xx, yy, 5, 7) }
 }
@@ -55,7 +57,7 @@ function drawGround(L, dt) {
   cx.fillStyle = mix('#5a5f6e', '#b8bcc6', L); cx.fillRect(0, gy, W, 16);
   cx.fillStyle = mix('#25272f', '#444852', L); cx.fillRect(0, gy + 16, W, 62);
   cx.fillStyle = '#f0d25a'; for (let x = 0; x < W; x += 60) cx.fillRect(x, gy + 46, 30, 3);
-  cx.fillStyle = mix('#3d6b3a', '#6fbf5b', L); cx.fillRect(0, gy + 78, W, H);
+  cx.fillStyle = mix(site().ground[0], site().ground[1], L); cx.fillRect(0, gy + 78, W, H);
   for (const c of cars) { c.x += c.v * dt; if (c.x > W + 80) c.x = -80; if (c.x < -80) c.x = W + 80; const y = gy + (c.lane ? 24 : 52);
     cx.fillStyle = c.c; rr(c.x - 18, y - 8, 36, 14, 5); cx.fill(); rr(c.x - 10, y - 15, 20, 9, 4); cx.fill();
     cx.fillStyle = '#222'; cx.beginPath(); cx.arc(c.x - 10, y + 6, 4, 0, 7); cx.arc(c.x + 10, y + 6, 4, 0, 7); cx.fill();
@@ -73,7 +75,7 @@ function person(x, y, look, ph, still) {
 function interior(f, x, wy, iw, wh, lit) {
   const t = f.type;
   if (t === 'lobby') { cx.fillStyle = '#7a5a32'; cx.fillRect(x + iw / 2 - 6, wy + wh - 28, 30, 28); cx.fillStyle = '#ffe9a8'; cx.fillRect(x + iw / 2 - 2, wy + wh - 24, 10, 24); cx.fillRect(x + iw / 2 + 12, wy + wh - 24, 10, 24);
-    cx.fillStyle = TYPES.lobby.trim; cx.font = '600 12px Fredoka'; cx.fillText('HIGHRISE', x + 16, wy + 14) }
+    cx.fillStyle = TYPES.lobby.trim; cx.font = '600 12px Fredoka'; cx.fillText(S.name.toUpperCase(), x + 16, wy + 14) }
   if (t === 'apt') for (let k = 0; k < 3; k++) { const px = x + 16 + k * iw / 3; cx.fillStyle = '#e05a7a'; cx.fillRect(px, wy, 8, wh); cx.fillRect(px + iw / 3 - 22, wy, 8, wh); cx.fillStyle = '#3e8e4e'; cx.beginPath(); cx.arc(px + iw / 6 - 4, wy + wh - 12, 6, 0, 7); cx.fill(); cx.fillStyle = '#a0522d'; cx.fillRect(px + iw / 6 - 8, wy + wh - 8, 8, 8) }
   if (t === 'office') for (let k = 0; k < 4; k++) { const px = x + 18 + k * iw / 4; cx.fillStyle = '#5b5f73'; cx.fillRect(px, wy + wh - 14, iw / 4 - 14, 4); cx.fillStyle = '#22263a'; cx.fillRect(px + 6, wy + wh - 26, 14, 10); cx.fillStyle = lit ? '#9ff' : '#5ad'; cx.fillRect(px + 8, wy + wh - 24, 10, 6) }
   if (t === 'cafe') { for (let k = 0; k < iw; k += 16) { cx.fillStyle = (k / 16) % 2 ? '#fff' : '#e2483c'; cx.fillRect(x + 10 + k, wy, Math.min(16, iw - k), 9) }
@@ -164,6 +166,18 @@ function drawFloor(f, i, L) {
 }
 function drawRoof() {
   const x = TX(), w = TW(), y = floorY(S.floors.length - 1);
+  if (S.crowned) {   // the landmark crown: a stepped golden spire with a beacon
+    const c = x + w / 2;
+    cx.fillStyle = '#4a4e66'; cx.fillRect(x - 6, y - 10, w + 12, 10);
+    const steps = [[w * .7, 22], [w * .45, 22], [w * .25, 24]];
+    let yy = y - 10;
+    steps.forEach(([sw, sh], k) => { yy -= sh; cx.fillStyle = k % 2 ? '#e0a21a' : '#ffcf48'; cx.fillRect(c - sw / 2, yy, sw, sh);
+      cx.fillStyle = 'rgba(255,255,255,.5)'; for (let j = 0; j < 5; j++) cx.fillRect(c - sw / 2 + 6 + j * (sw - 12) / 5, yy + 6, 5, sh - 12) });
+    cx.fillStyle = '#ffcf48'; cx.beginPath(); cx.moveTo(c - 10, yy); cx.lineTo(c, yy - 60); cx.lineTo(c + 10, yy); cx.fill();
+    const glow = .5 + .5 * Math.sin(now / 300); cx.fillStyle = `rgba(255,240,180,${.4 + .6 * glow})`; cx.shadowColor = '#ffe27a'; cx.shadowBlur = 25;
+    cx.beginPath(); cx.arc(c, yy - 62, 6, 0, 7); cx.fill(); cx.shadowBlur = 0;
+    return;
+  }
   cx.fillStyle = '#4a4e66'; cx.fillRect(x - 6, y - 10, w + 12, 10); cx.fillStyle = '#6b7090'; cx.fillRect(x + w - 70, y - 34, 44, 24);
   cx.fillStyle = '#4a4e66'; cx.fillRect(x + 40, y - 70, 4, 60); cx.fillRect(x + 30, y - 40, 24, 3);
   cx.fillStyle = Math.sin(now / 400) > 0 ? '#ff3b3b' : '#7a1d1d'; cx.beginPath(); cx.arc(x + 42, y - 72, 5, 0, 7); cx.fill();
@@ -196,8 +210,15 @@ function draw(dt) {
   const L = light();
   drawSky(L); drawCity(L);
   S.floors.forEach((f, i) => drawFloor(f, i, L));
-  drawRoof(); drawElevator(); drawGround(L, dt); drawFx(dt);
+  drawRoof(); drawElevator(); drawGround(L, dt); if (site().snow) drawSnow(dt); drawFx(dt);
 }
+const flakes = [...Array(70)].map(() => [Math.random(), Math.random(), .5 + Math.random()]);
+function drawSnow(dt) {
+  cx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const f of flakes) { f[1] += dt * .04 * f[2]; if (f[1] > 1) f[1] = 0; const x = (f[0] + Math.sin(now / 1500 + f[2] * 9) * .02) * W;
+    cx.beginPath(); cx.arc(x, f[1] * H, 1.5 * f[2], 0, 7); cx.fill() }
+}
+const confetti = () => { for (let k = 0; k < 60; k++) parts.push({ x: W / 2, y: H / 3, vx: (Math.random() - .5) * 500, vy: -100 - Math.random() * 300, t: 0 }) };
 const pop = (x, y, txt, col) => pops.push({ x, y, txt, col: col || '#fff', t: 0 });
 const burst = (x, y) => { for (let k = 0; k < 10; k++) parts.push({ x, y, vx: (Math.random() - .5) * 160, vy: -60 - Math.random() * 140, t: 0 }) };
 const dust = i => { const x = TX(); for (let k = 0; k < 18; k++) parts.push({ x: x + Math.random() * TW(), y: floorY(i) + FH, vx: (Math.random() - .5) * 80, vy: -20 - Math.random() * 60, t: 0, dust: 1 }) };

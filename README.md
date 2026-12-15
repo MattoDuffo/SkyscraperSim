@@ -1,20 +1,47 @@
 # Highrise Hustle
 
-An original idle tower-building game in a single `index.html`. Open it in any browser and it runs, with nothing to install.
+An original tower management game that runs in the browser and installs as an app. Open `index.html` over a web server (or the GitHub Pages site) to play.
 
-- **Build floors:** Apartments, Offices, Café, Gym, Hotel and Sky lounge. Taller towers unlock better tenants.
-- **Tap floors** to collect the coins they earn. Each floor holds only so much, so come back often.
-- **Upgrade floors** up to level 10. Levels 5 and 10 double a floor's income.
-- **Synergies:** cafés earn more for each apartment floor, gyms boost apartments, offices earn by day and sky lounges earn more at night.
-- **Elevator** upgrades add +20% to all income. **Hire a manager** to collect coins automatically.
-- Progress saves in your browser, and floors keep earning while you're away (up to 8 hours).
+## How it plays
+
+**People and floors**
+- Apartments house named residents. Each has a skill (Service, Tech, Fitness, Hospitality or Nightlife), a dream job and sometimes traits like *Speedy* or *Lazy*.
+- Businesses (café, offices, corner shop, gym, hotel, sky lounge) need staff. Each of the 3 staff slots unlocks a product. The right skill and a dream job make staff work harder.
+- Restock products (standard, or premium at a higher price), set prices and opening hours, and pay wages. The office shows a daily ledger.
+
+**Running the building**
+- Residents have a mood, affected by elevator waits, noisy neighbours, dirt, breakdowns, nearby services and their job. Happy residents pay more; very unhappy ones move out.
+- Elevators are simulated: people queue at floors and up to 4 cars carry them.
+- Floors get dirty and wear out. Hire janitors, technicians and security from a staff room, or pay contractors.
+- A 1–5 star rating unlocks new floor types.
+
+**Management**
+- Three department heads (residential, commercial, facilities) automate part of the tower and each have an ability on a cooldown.
+- A training centre teaches traits, removes bad habits and levels people up.
+- Random events ask you to make choices, and contracts with deadlines earn coins and prestige.
+
+**End game**
+- Meet the landmark goals and crown your tower with a golden spire.
+- Then start a new tower in Harbor City, Sunny Bay, Silicon Flats or Snowpeak, each with its own rules and look, bringing your best people along as legends.
+
+Progress saves in your browser and the tower keeps running while you're away (up to 8 hours). Saves from the first version are converted automatically.
 
 ## Install it as an app
 
-The game is a Progressive Web App: once it's hosted over HTTPS it can be installed to a home screen and played offline.
-
-1. Host it. For free with GitHub Pages: repo **Settings → Pages → Build and deployment → Deploy from a branch**, pick the branch that has `index.html` and the `/ (root)` folder, then save. After a minute it's live at `https://<your-username>.github.io/SkyscraperSim/`.
-2. Open that link on your device and install it:
+1. It deploys to GitHub Pages from `main` through the Actions workflow.
+2. Open the site and install it:
    - **iPhone/iPad (Safari):** Share → *Add to Home Screen*.
-   - **Android (Chrome):** menu ⋮ → *Install app* (or *Add to Home screen*).
-   - **Desktop (Chrome/Edge):** the install icon at the right of the address bar.
+   - **Android (Chrome):** menu ⋮ → *Install app*.
+   - **Desktop (Chrome/Edge):** the install icon in the address bar.
+
+## Code
+
+- `js/data.js`: floor types, skills, traits, heads, sites
+- `js/state.js`: saving, loading and migration
+- `js/sim.js`: economy
+- `js/tower.js`: moods, elevators, upkeep, rating
+- `js/boss.js`: heads, training, events, contracts
+- `js/legacy.js`: landmarks and new sites
+- `js/render.js`: drawing
+- `js/ui.js`: panels
+- `js/main.js`: start-up and the main loop
