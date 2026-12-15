@@ -18,8 +18,8 @@
 <style>
 :root{color-scheme:light dark;--ink:#1c1b33;--card:#fffaf0;--accent:#ff8a1f;--accent2:#2a2f6b;--muted:#6b6a86}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#87c8f5;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
-canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a2f6b;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
+canvas{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100lvh;touch-action:none;display:block}
 button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px;color:inherit}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -96,6 +96,7 @@ const TYPES={
 const DAY_LEN=150, FH=58, GROUND=118, MAXLV=10;
 
 let S=load()||fresh();
+for(const f of S.floors)f.born=-1e9; // build animation is per session; old floors are already standing
 function fresh(){return{coins:40,floors:[{type:'lobby',level:1,cash:0,born:0}],elev:0,mgr:false,t:.3,day:1,last:Date.now(),mute:false,best:1}}
 function load(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&s.floors)return s}catch(e){}return null}
 function save(){S.last=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
@@ -128,8 +129,9 @@ const MGR_COST=2500;
 
 // canvas
 const cv=$('c'),cx=cv.getContext('2d');let W,H,dpr;
-function resize(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
-addEventListener('resize',resize);resize();
+function resize(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,300));addEventListener('pageshow',resize);
+if(window.visualViewport)visualViewport.addEventListener('resize',resize);resize();
 const TW=()=>Math.min(W-130,340), TX=()=>Math.max(28,(W-TW())/2-30);
 let camY=0,camTarget=0,vel=0;
 const floorY=i=>H-GROUND-(i+1)*FH+camY;
@@ -198,7 +200,7 @@ function person(x,y,c,ph){cx.fillStyle=c;rr(x-3,y-13,6,9,3);cx.fill();cx.fillSty
 
 function drawFloor(f,i,L){
   const x=TX(),w=TW(),y=floorY(i);if(y>H+FH||y<-FH*2)return;
-  const T=TYPES[f.type],grow=Math.min(1,(now-(f.born||0))/600),h=FH*grow,yy=y+FH-h;
+  const T=TYPES[f.type],grow=Math.max(0,Math.min(1,(now-(f.born||0))/600)),h=FH*grow,yy=y+FH-h;
   cx.save();
   cx.fillStyle=T.body;cx.fillRect(x,yy,w,h);
   cx.fillStyle=T.trim;cx.fillRect(x-4,yy+h-6,w+8,6);
